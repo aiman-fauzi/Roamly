@@ -131,7 +131,7 @@ Current unit coverage verifies questionnaire validation/serialization and range/
 | `npm run db:generate`   | Passed | Prisma Client generated from `src/db/schema.prisma`                                                |
 | `npm run typecheck`     | Passed | `tsc --noEmit`                                                                                     |
 | `npm run lint`          | Passed | 5 existing console warnings in destination pipeline/audit files; 0 errors                          |
-| `npm run test`          | Passed | 65 files, 401 tests                                                                                |
+| `npm run test`          | Passed | 65 files, 402 tests                                                                                |
 | `npm run build`         | Passed | Next.js 16.3.0 production build                                                                    |
 | `npm audit --omit=dev`  | Passed | Production dependency tree reports 0 vulnerabilities                                               |
 | Local dev server        | Passed | `http://localhost:3000/` returned HTTP 200 after elevated persistent launch                        |

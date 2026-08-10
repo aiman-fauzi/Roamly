@@ -8,5 +8,6 @@ export interface DestinationMapAdapter {
   ): void
   focus(slug: SupportedDestination['slug'], animate: boolean): void
   fitBounds(): void
+  resize(): void
   destroy(): void
 }

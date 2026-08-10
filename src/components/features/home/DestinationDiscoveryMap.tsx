@@ -80,6 +80,24 @@ export function DestinationDiscoveryMap({
     else adapterRef.current?.fitBounds()
   }, [ready, reducedMotion, selectedSlug])
 
+  useEffect(() => {
+    const container = containerRef.current
+    const adapter = adapterRef.current
+    if (!ready || !container || !adapter || typeof ResizeObserver === 'undefined') return
+
+    const syncVisibleSize = () => {
+      const { width, height } = container.getBoundingClientRect()
+      if (width <= 0 || height <= 0) return
+      adapter.resize()
+      if (selectedSlug) adapter.focus(selectedSlug, !reducedMotion)
+      else adapter.fitBounds()
+    }
+    const observer = new ResizeObserver(syncVisibleSize)
+    observer.observe(container)
+    syncVisibleSize()
+    return () => observer.disconnect()
+  }, [ready, reducedMotion, selectedSlug])
+
   return (
     <div className={`relative min-h-[320px] overflow-hidden bg-sky-50 ${className}`}>
       <div

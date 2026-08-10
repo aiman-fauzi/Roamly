@@ -78,6 +78,9 @@ export async function createLeafletDestinationMapAdapter(
         animate: false,
       })
     },
+    resize() {
+      map.invalidateSize({ animate: false })
+    },
     destroy() {
       for (const marker of markers.values()) marker.removeFrom(map)
       markers.clear()

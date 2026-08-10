@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   render: vi.fn(),
   focus: vi.fn(),
   fitBounds: vi.fn(),
+  resize: vi.fn(),
   destroy: vi.fn(),
   tileFailure: null as (() => void) | null,
 }))
@@ -22,6 +23,7 @@ vi.mock('./map/leafletDestinationMapAdapter', () => ({
         render: mocks.render,
         focus: mocks.focus,
         fitBounds: mocks.fitBounds,
+        resize: mocks.resize,
         destroy: mocks.destroy,
       }
     }
@@ -76,6 +78,37 @@ describe('DestinationDiscoveryMap', () => {
 
     expect(screen.getByText(/Map tiles are unavailable/i)).toBeVisible()
     expect(screen.getByLabelText('Supported destinations map')).toBeInTheDocument()
+  })
+
+  it('invalidates the map size when a hidden responsive container becomes visible', async () => {
+    let resizeCallback: (() => void) | null = null
+    const disconnect = vi.fn()
+    vi.stubGlobal(
+      'ResizeObserver',
+      vi.fn().mockImplementation((callback: () => void) => {
+        resizeCallback = callback
+        return { observe: vi.fn(), disconnect }
+      })
+    )
+    render(<DestinationDiscoveryMap selectedSlug={null} onSelect={vi.fn()} />)
+    await waitFor(() => expect(mocks.render).toHaveBeenCalled())
+
+    const container = screen.getByLabelText('Supported destinations map')
+    vi.spyOn(container, 'getBoundingClientRect').mockReturnValue({
+      bottom: 360,
+      height: 360,
+      left: 0,
+      right: 640,
+      top: 0,
+      width: 640,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    })
+    act(() => resizeCallback?.())
+
+    expect(mocks.resize).toHaveBeenCalled()
+    expect(mocks.fitBounds).toHaveBeenCalled()
   })
 
   it('filters invalid coordinates and duplicate slugs before rendering', () => {
