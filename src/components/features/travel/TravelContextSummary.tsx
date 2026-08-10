@@ -66,8 +66,8 @@ export function TravelContextSummary({
       <HotelOptionCard option={context.hotel} selected />
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <ArrivalDayNotice timing={context.timing} />
-        <DepartureDayNotice timing={context.timing} />
+        <ArrivalDayNotice timing={context.timing} arrivalMode={context.arrivalMode} />
+        <DepartureDayNotice timing={context.timing} arrivalMode={context.arrivalMode} />
       </div>
 
       <TripCostSummary costSummary={context.budget} />
