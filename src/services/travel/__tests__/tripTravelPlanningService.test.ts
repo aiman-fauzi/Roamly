@@ -95,10 +95,10 @@ const retrieval: DestinationRetrievalResult = {
 const travelProfile = {
   id: 'travel-profile-1',
   tripId: 'trip-1',
-  originCity: 'Kuala Lumpur',
-  originCountry: 'Malaysia',
-  originAirportCode: 'KUL',
-  destinationAirportCode: 'KIX',
+  originCity: 'Bangkok',
+  originCountry: 'Thailand',
+  originAirportCode: 'BKK',
+  destinationAirportCode: 'KUL',
   departureDate: new Date('2026-09-01T00:00:00.000Z'),
   returnDate: new Date('2026-09-03T00:00:00.000Z'),
   adults: 2,
@@ -267,10 +267,16 @@ describe('TripTravelPlanningService', () => {
     })
 
     expect(result.flightSearch.offers).toHaveLength(9)
-    expect(result.hotelSearch.offers).toHaveLength(4)
+    expect(result.hotelSearch.offers).toHaveLength(6)
     expect(result.selectedFlightOffer.mockFlightPair).toMatchObject({
-      outboundFlightId: expect.stringContaining('outbound'),
-      returnFlightId: expect.stringContaining('return'),
+      outbound: {
+        originAirportCode: 'BKK',
+        destinationAirportCode: 'KUL',
+      },
+      return: {
+        originAirportCode: 'KUL',
+        destinationAirportCode: 'BKK',
+      },
     })
     expect(result.selectedHotelOffer.mockHotel).toMatchObject({
       area: expect.any(String),
@@ -288,14 +294,14 @@ describe('TripTravelPlanningService', () => {
     })
     expect(result.summary).toMatchObject({
       flightOffersReturned: 9,
-      hotelOffersReturned: 4,
+      hotelOffersReturned: 6,
       selectedFlightOfferId: result.selectedFlightOffer.id,
       selectedHotelOfferId: result.selectedHotelOffer.id,
       flightSelectionSource: 'SYSTEM_RECOMMENDED',
       hotelSelectionSource: 'SYSTEM_RECOMMENDED',
       knownAttractionCost: { amount: '20.00', currency: 'MYR' },
-      wholeTripTotal: { amount: '2134.00', currency: 'MYR' },
-      perPersonTotal: { amount: '1067.00', currency: 'MYR' },
+      wholeTripTotal: { amount: '2680.70', currency: 'MYR' },
+      perPersonTotal: { amount: '1340.35', currency: 'MYR' },
       candidatesSentToGemini: 1,
       validItineraryItems: 1,
       validationStatus: 'PASSED',
@@ -312,7 +318,7 @@ describe('TripTravelPlanningService', () => {
         }),
         budgetSummary: expect.objectContaining({
           total: expect.objectContaining({
-            amount: { amount: '2134.00', currency: 'MYR' },
+            amount: { amount: '2680.70', currency: 'MYR' },
           }),
         }),
       })
@@ -331,7 +337,7 @@ describe('TripTravelPlanningService', () => {
         tripId: 'trip-1',
         userId: 'user-1',
         input: {
-          originAirportCode: 'KUL',
+          originAirportCode: 'BKK',
           departureDate: '2026-09-01',
           adults: 2,
           rooms: 1,
@@ -362,7 +368,7 @@ describe('TripTravelPlanningService', () => {
         tripId: 'trip-1',
         userId: 'user-1',
         input: {
-          originAirportCode: 'KUL',
+          originAirportCode: 'BKK',
           departureDate: '2026-09-01',
           adults: 2,
           rooms: 1,
@@ -393,7 +399,7 @@ describe('TripTravelPlanningService', () => {
         tripId: 'trip-1',
         userId: 'user-1',
         input: {
-          originAirportCode: 'KUL',
+          originAirportCode: 'BKK',
           departureDate: '2026-09-01',
           adults: 5,
           rooms: 1,
@@ -430,7 +436,7 @@ describe('TripTravelPlanningService', () => {
         tripId: 'trip-1',
         userId: 'user-1',
         input: {
-          originAirportCode: 'KUL',
+          originAirportCode: 'BKK',
           departureDate: '2026-09-01',
           adults: 2,
           rooms: 1,
@@ -472,7 +478,7 @@ describe('TripTravelPlanningService', () => {
         tripId: 'trip-1',
         userId: 'user-1',
         input: {
-          originAirportCode: 'KUL',
+          originAirportCode: 'BKK',
           departureDate: '2026-09-01',
           adults: 2,
           rooms: 1,

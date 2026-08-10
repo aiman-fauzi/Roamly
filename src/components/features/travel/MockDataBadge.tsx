@@ -1,4 +1,4 @@
-import { MOCK_TRAVEL_NOTICE } from '@/services/travel/mock/phuQuocMockFixtures'
+import { MOCK_TRAVEL_NOTICE } from '@/services/travel/mock/mockTravelFixtures'
 
 interface MockDataBadgeProps {
   label?: string

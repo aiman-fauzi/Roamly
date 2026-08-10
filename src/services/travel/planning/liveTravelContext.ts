@@ -14,12 +14,28 @@ export type PhuQuocAreaGroup =
   | 'long_beach'
   | 'south_phu_quoc'
   | 'hon_thom_island'
+export type BangkokAreaGroup =
+  | 'siam'
+  | 'sukhumvit'
+  | 'silom'
+  | 'riverside'
+  | 'old_town_rattanakosin'
+  | 'pratunam'
+export type KualaLumpurAreaGroup =
+  | 'klcc'
+  | 'bukit_bintang'
+  | 'chinatown'
+  | 'merdeka_old_kl'
+  | 'kl_sentral_lake_gardens'
+  | 'kampung_baru'
+  | 'batu_caves_north_kl'
+export type PlanningAreaGroup = PhuQuocAreaGroup | BangkokAreaGroup | KualaLumpurAreaGroup
 
 export interface PlanningPreviewCandidate {
   candidateId: string
   name: string
   categories: string[]
-  areaGroup: PhuQuocAreaGroup
+  areaGroup: PlanningAreaGroup
   adjustedRankScore: number
 }
 
@@ -37,7 +53,7 @@ export interface ItineraryTravelContext {
     latestHotelDeparture: string
     recommendation: 'no_activity' | 'nearby_morning_activity' | 'half_day'
   }
-  hotelArea: PhuQuocAreaGroup
+  hotelArea: PlanningAreaGroup
   hotelCoordinates: {
     latitude: number
     longitude: number
@@ -50,7 +66,7 @@ export interface ItineraryTravelContext {
     rankedRecommendations: PlanningPreviewCandidate[]
     arrivalDayRecommendations: PlanningPreviewCandidate[]
     fullDayCandidateGroups: Array<{
-      areaGroup: PhuQuocAreaGroup
+      areaGroup: PlanningAreaGroup
       candidates: PlanningPreviewCandidate[]
     }>
     finalDayRecommendations: PlanningPreviewCandidate[]
@@ -95,10 +111,72 @@ export function phuQuocAreaGroupForCandidate(
   return 'central_duong_dong'
 }
 
-function hotelAreaGroup(area: NonNullable<HotelOffer['mockHotel']>['area']): PhuQuocAreaGroup {
+export function bangkokAreaGroupForCandidate(
+  candidate: Pick<RankedDestinationCandidate, 'latitude' | 'longitude'>
+): BangkokAreaGroup {
+  if (candidate.longitude <= 100.515) {
+    return candidate.latitude >= 13.745 ? 'old_town_rattanakosin' : 'riverside'
+  }
+  if (candidate.latitude <= 13.735) return 'silom'
+  if (candidate.longitude >= 100.548) return 'sukhumvit'
+  if (candidate.longitude <= 100.525) return 'riverside'
+  if (candidate.latitude >= 13.75) return 'pratunam'
+  return 'siam'
+}
+
+export function kualaLumpurAreaGroupForCandidate(
+  candidate: Pick<RankedDestinationCandidate, 'latitude' | 'longitude'>
+): KualaLumpurAreaGroup {
+  if (candidate.latitude >= 3.2) return 'batu_caves_north_kl'
+  if (candidate.latitude <= 3.14) return 'kl_sentral_lake_gardens'
+  if (candidate.longitude <= 101.699) {
+    return candidate.latitude >= 3.145 ? 'merdeka_old_kl' : 'chinatown'
+  }
+  if (candidate.latitude >= 3.159 && candidate.longitude <= 101.708) return 'kampung_baru'
+  if (candidate.latitude <= 3.153) return 'bukit_bintang'
+  return 'klcc'
+}
+
+const BANGKOK_HOTEL_AREAS = new Set([
+  'siam',
+  'sukhumvit',
+  'silom',
+  'riverside',
+  'old_town',
+  'pratunam',
+])
+const KUALA_LUMPUR_HOTEL_AREAS = new Set([
+  'klcc',
+  'bukit_bintang',
+  'chinatown',
+  'kl_sentral',
+  'kampung_baru',
+  'chow_kit',
+])
+
+function candidateAreaGroup(
+  candidate: Pick<RankedDestinationCandidate, 'categories' | 'tags' | 'latitude' | 'longitude'>,
+  hotelArea: NonNullable<HotelOffer['mockHotel']>['area']
+): PlanningAreaGroup {
+  if (BANGKOK_HOTEL_AREAS.has(hotelArea)) return bangkokAreaGroupForCandidate(candidate)
+  if (KUALA_LUMPUR_HOTEL_AREAS.has(hotelArea)) {
+    return kualaLumpurAreaGroupForCandidate(candidate)
+  }
+  return phuQuocAreaGroupForCandidate(candidate)
+}
+
+function hotelAreaGroup(area: NonNullable<HotelOffer['mockHotel']>['area']): PlanningAreaGroup {
   if (area === 'north_phu_quoc') return 'north_phu_quoc'
   if (area === 'south_phu_quoc') return 'south_phu_quoc'
   if (area === 'long_beach') return 'long_beach'
+  if (area === 'siam' || area === 'sukhumvit' || area === 'silom' || area === 'riverside') {
+    return area
+  }
+  if (area === 'old_town') return 'old_town_rattanakosin'
+  if (area === 'pratunam') return 'pratunam'
+  if (area === 'klcc' || area === 'bukit_bintang' || area === 'chinatown') return area
+  if (area === 'kl_sentral') return 'kl_sentral_lake_gardens'
+  if (area === 'kampung_baru' || area === 'chow_kit') return 'kampung_baru'
   return 'central_duong_dong'
 }
 
@@ -123,19 +201,20 @@ function departureRecommendation(
 }
 
 function toPreviewCandidate(
-  candidate: RankedDestinationCandidate & { adjustedRankScore: number }
+  candidate: RankedDestinationCandidate & { adjustedRankScore: number },
+  hotelArea: NonNullable<HotelOffer['mockHotel']>['area']
 ): PlanningPreviewCandidate {
   return {
     candidateId: candidate.candidateId,
     name: candidate.name,
     categories: candidate.categories,
-    areaGroup: phuQuocAreaGroupForCandidate(candidate),
+    areaGroup: candidateAreaGroup(candidate, hotelArea),
     adjustedRankScore: candidate.adjustedRankScore,
   }
 }
 
 function groupCandidates(candidates: PlanningPreviewCandidate[]) {
-  const groups = new Map<PhuQuocAreaGroup, PlanningPreviewCandidate[]>()
+  const groups = new Map<PlanningAreaGroup, PlanningPreviewCandidate[]>()
   for (const candidate of candidates) {
     const items = groups.get(candidate.areaGroup) ?? []
     items.push(candidate)
@@ -150,7 +229,7 @@ function groupCandidates(candidates: PlanningPreviewCandidate[]) {
 function arrivalCandidates(
   candidates: PlanningPreviewCandidate[],
   timing: TravelTimingConstraints,
-  hotelArea: PhuQuocAreaGroup
+  hotelArea: PlanningAreaGroup
 ) {
   const limited = timing.dayOne.recommendation !== 'normal_day'
   return candidates
@@ -171,7 +250,7 @@ function arrivalCandidates(
 function finalDayCandidates(
   candidates: PlanningPreviewCandidate[],
   timing: TravelTimingConstraints,
-  hotelArea: PhuQuocAreaGroup
+  hotelArea: PlanningAreaGroup
 ) {
   const constrained = timing.finalDay.recommendation !== 'normal_morning'
   return candidates
@@ -228,7 +307,7 @@ export function buildItineraryTravelContext(input: {
     input.destinationCandidates.filter((candidate) => candidate.entityType === 'ATTRACTION'),
     hotel.area
   )
-    .map(toPreviewCandidate)
+    .map((candidate) => toPreviewCandidate(candidate, hotel.area))
     .slice(0, 12)
 
   return {

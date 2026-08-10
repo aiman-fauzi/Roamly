@@ -1,24 +1,9 @@
-import type { FlightDirection } from '@/services/travel/flights/types'
-import type { PhuQuocHotelArea } from '@/services/travel/hotels/types'
+import type { MockFlightFixture, MockHotelFixture } from './mockTravelFixtures'
 
 export const PHU_QUOC_AIRPORTS = {
   KUL: 'Kuala Lumpur International Airport',
   PQC: 'Phu Quoc International Airport',
 } as const
-
-export interface MockFlightFixture {
-  id: string
-  direction: FlightDirection
-  departureHour: number
-  departureMinute: number
-  durationMinutes: number
-  airlineCode: string
-  airlineName: string
-  flightNumberSeed: number
-  baseFare: number
-  refundable: boolean
-  changeable: boolean
-}
 
 export const PHU_QUOC_MOCK_FLIGHTS: MockFlightFixture[] = [
   {
@@ -101,22 +86,6 @@ export const PHU_QUOC_MOCK_FLIGHTS: MockFlightFixture[] = [
   },
 ]
 
-export interface MockHotelFixture {
-  id: string
-  name: string
-  area: PhuQuocHotelArea
-  latitude: number
-  longitude: number
-  starRating: number | null
-  roomType: string
-  maxGuests: number
-  nightlyAmount: number
-  breakfastIncluded: boolean
-  refundable: boolean
-  cancellationSummary: string
-  amenities: string[]
-}
-
 export const PHU_QUOC_MOCK_HOTELS: MockHotelFixture[] = [
   {
     id: 'duong-dong-central',
@@ -180,5 +149,4 @@ export const PHU_QUOC_MOCK_HOTELS: MockHotelFixture[] = [
   },
 ]
 
-export const MOCK_TRAVEL_NOTICE =
-  'Sample travel options - live price and availability are not connected.'
+export { MOCK_TRAVEL_NOTICE } from './mockTravelFixtures'

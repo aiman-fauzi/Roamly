@@ -2,6 +2,21 @@ export type MockHotelProviderKey = 'mock'
 export type MockTravelDataStatus = 'mock'
 export type MockAvailabilityStatus = 'simulated'
 export type PhuQuocHotelArea = 'duong_dong' | 'long_beach' | 'south_phu_quoc' | 'north_phu_quoc'
+export type BangkokHotelArea =
+  | 'siam'
+  | 'sukhumvit'
+  | 'silom'
+  | 'riverside'
+  | 'old_town'
+  | 'pratunam'
+export type KualaLumpurHotelArea =
+  | 'klcc'
+  | 'bukit_bintang'
+  | 'chinatown'
+  | 'kl_sentral'
+  | 'kampung_baru'
+  | 'chow_kit'
+export type MockHotelArea = PhuQuocHotelArea | BangkokHotelArea | KualaLumpurHotelArea
 
 export interface HotelSearchInput {
   destination: string
@@ -16,7 +31,7 @@ export interface HotelOption {
   id: string
   provider: MockHotelProviderKey
   name: string
-  area: PhuQuocHotelArea
+  area: MockHotelArea
   latitude: number
   longitude: number
   starRating: number | null

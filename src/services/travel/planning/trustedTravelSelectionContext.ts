@@ -2,6 +2,7 @@ import type { RequestTiming } from '@/lib/observability/requestTiming'
 import type { RankedDestinationCandidate } from '@/services/destinations/types'
 import { TripBudgetService } from '@/services/travel/budget/tripBudgetService'
 import type { TripBudgetSummary } from '@/services/travel/budget/types'
+import { resolveMockTravelDestination } from '@/services/travel/mock/mockTravelDestinations'
 import { money } from '@/services/travel/offers/money'
 import { createDefaultTravelOfferService } from '@/services/travel/offers/travelOfferService'
 import type {
@@ -201,6 +202,9 @@ export class TrustedTravelRequestScope {
     }
     const hotelRequest: HotelSearchRequest = {
       cityId: destinationCacheKey(this.input.destination),
+      destinationSlug:
+        resolveMockTravelDestination(this.input.destination)?.slug ??
+        destinationCacheKey(this.input.destination),
       checkInDate: this.searchInputs.outboundDate,
       checkOutDate: this.searchInputs.returnDate,
       adults: this.searchInputs.travellers,

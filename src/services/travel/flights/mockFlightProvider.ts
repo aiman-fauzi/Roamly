@@ -5,10 +5,12 @@ import {
   createDeterministicRandom,
   deterministicSeed,
 } from '@/services/travel/mock/deterministicSeed'
+import { mockFlightFixturesForRoute } from '@/services/travel/mock/mockFlightRoutes'
 import {
-  PHU_QUOC_AIRPORTS,
-  PHU_QUOC_MOCK_FLIGHTS,
-} from '@/services/travel/mock/phuQuocMockFixtures'
+  assertSupportedMockFlightRoute,
+  MOCK_AIRPORTS,
+} from '@/services/travel/mock/mockTravelDestinations'
+import type { MockFlightFixture } from '@/services/travel/mock/mockTravelFixtures'
 
 function isoAt(date: string, hour: number, minute: number): string {
   return new Date(
@@ -36,6 +38,11 @@ export class MockFlightProvider implements FlightProvider {
   readonly providerKey = 'mock'
 
   async searchFlights(input: FlightSearchInput): Promise<FlightSearchResult> {
+    assertSupportedMockFlightRoute(input)
+    const fixtures = mockFlightFixturesForRoute(
+      input.originAirportCode,
+      input.destinationAirportCode
+    )
     const seedInput = {
       destination: input.destination,
       origin: input.originAirportCode,
@@ -48,10 +55,7 @@ export class MockFlightProvider implements FlightProvider {
     }
     const random = createDeterministicRandom(seedInput)
     const seed = deterministicSeed(seedInput)
-    const makeOption = (
-      fixture: (typeof PHU_QUOC_MOCK_FLIGHTS)[number],
-      date: string
-    ): FlightOption => {
+    const makeOption = (fixture: MockFlightFixture, date: string): FlightOption => {
       const priceOffset = random.int(-18, 22)
       const perTravellerBaseAmount = Math.max(
         80,
@@ -77,11 +81,10 @@ export class MockFlightProvider implements FlightProvider {
         flightNumber: `${fixture.airlineCode}${fixture.flightNumberSeed + random.int(0, 19)}`,
         originAirportCode,
         originAirportName:
-          PHU_QUOC_AIRPORTS[originAirportCode as keyof typeof PHU_QUOC_AIRPORTS] ??
-          originAirportCode,
+          MOCK_AIRPORTS[originAirportCode as keyof typeof MOCK_AIRPORTS] ?? originAirportCode,
         destinationAirportCode,
         destinationAirportName:
-          PHU_QUOC_AIRPORTS[destinationAirportCode as keyof typeof PHU_QUOC_AIRPORTS] ??
+          MOCK_AIRPORTS[destinationAirportCode as keyof typeof MOCK_AIRPORTS] ??
           destinationAirportCode,
         departureAt,
         arrivalAt: addMinutes(departureAt, fixture.durationMinutes),
@@ -115,12 +118,12 @@ export class MockFlightProvider implements FlightProvider {
       dataStatus: 'mock',
       availabilityStatus: 'simulated',
       seed,
-      outboundOptions: PHU_QUOC_MOCK_FLIGHTS.filter(
-        (fixture) => fixture.direction === 'outbound'
-      ).map((fixture) => makeOption(fixture, input.departureDate)),
-      returnOptions: PHU_QUOC_MOCK_FLIGHTS.filter((fixture) => fixture.direction === 'return').map(
-        (fixture) => makeOption(fixture, input.returnDate)
-      ),
+      outboundOptions: fixtures
+        .filter((fixture) => fixture.direction === 'outbound')
+        .map((fixture) => makeOption(fixture, input.departureDate)),
+      returnOptions: fixtures
+        .filter((fixture) => fixture.direction === 'return')
+        .map((fixture) => makeOption(fixture, input.returnDate)),
     }
   }
 }

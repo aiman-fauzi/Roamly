@@ -2,6 +2,10 @@ import { FlightSearchService } from '@/services/travel/flights/flightSearchServi
 import type { FlightCabinClass, FlightOption } from '@/services/travel/flights/types'
 import { HotelSearchService } from '@/services/travel/hotels/hotelSearchService'
 import type { HotelOption } from '@/services/travel/hotels/types'
+import {
+  assertSupportedMockFlightRoute,
+  resolveMockTravelDestination,
+} from '@/services/travel/mock/mockTravelDestinations'
 import { money } from '@/services/travel/offers/money'
 import { buildOfferSearchFingerprint } from '@/services/travel/offers/offerCache'
 import type {
@@ -23,7 +27,6 @@ import type {
 
 const MOCK_PROVIDER = 'mock'
 const DEFAULT_TTL_MS = 15 * 60 * 1000
-const MOCK_DESTINATION = 'Phu Quoc'
 
 function resultBase(
   mode: TravelOfferSimulationMode | undefined,
@@ -136,9 +139,13 @@ export class MockFlightOfferProvider implements FlightOfferProvider {
     const fetchedAt = this.now()
     const base = resultBase(request.simulationMode, fetchedAt)
     if (base.status !== 'SUCCESS') return { ...base, offers: [] }
+    const destination = assertSupportedMockFlightRoute({
+      originAirportCode: request.originAirportCode,
+      destinationAirportCode: request.destinationAirportCode,
+    })
 
     const search = await this.flightSearchService.search({
-      destination: MOCK_DESTINATION,
+      destination: destination.name,
       originAirportCode: request.originAirportCode,
       destinationAirportCode: request.destinationAirportCode,
       departureDate: request.departureDate,
@@ -199,9 +206,15 @@ export class MockHotelOfferProvider implements HotelOfferProvider {
     const fetchedAt = this.now()
     const base = resultBase(request.simulationMode, fetchedAt)
     if (base.status !== 'SUCCESS') return { ...base, offers: [] }
+    const destination = resolveMockTravelDestination(request.destinationSlug ?? request.cityId)
+    if (!destination) {
+      throw new Error(
+        `Unknown deterministic mock hotel destination: ${request.destinationSlug ?? request.cityId}.`
+      )
+    }
 
     const search = await this.hotelSearchService.search({
-      destination: MOCK_DESTINATION,
+      destination: destination.name,
       checkInDate: request.checkInDate,
       checkOutDate: request.checkOutDate,
       travellers: travellers(request),

@@ -635,6 +635,7 @@ export class TripOfferSelectionService {
     const profile = context.travelProfile
     return {
       cityId: context.destinationCity.id,
+      destinationSlug: context.destinationCity.slug,
       checkInDate: requireDateOnly(profile.departureDate, 'departureDate'),
       checkOutDate: requireDateOnly(profile.returnDate, 'returnDate'),
       adults: profile.adults,

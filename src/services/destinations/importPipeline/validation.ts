@@ -10,10 +10,15 @@ import {
   isCoordinateInsideArea,
   isGenericName,
   isTransportOnlyName,
+  naturalFeatureAssessment,
+  privateLodgingAmenityAssessment,
   transportOnlyAssessment,
   validCoordinate,
 } from '@/services/destinations/importPipeline/utils'
-import { assertDestinationSourceUsable, DestinationSourceRegistryError } from '@/services/destinations/sources/sourceRegistry'
+import {
+  assertDestinationSourceUsable,
+  DestinationSourceRegistryError,
+} from '@/services/destinations/sources/sourceRegistry'
 
 const SUPPORTED_CATEGORIES = new Set([
   'landmark',
@@ -23,16 +28,23 @@ const SUPPORTED_CATEGORIES = new Set([
   'zoo',
   'aquarium',
   'theme_park',
+  'safari',
   'artwork',
   'historic',
   'heritage',
   'beach',
+  'island',
+  'national_park',
   'peak',
   'waterfall',
   'park',
   'nature_reserve',
   'place_of_worship',
   'market',
+  'night_market',
+  'fishing_village',
+  'local_experience',
+  'cable_car',
   'cultural_venue',
 ])
 
@@ -55,6 +67,7 @@ function statusForReasons(reasons: ImportValidationReason[]): ImportValidationSt
     'UNSUPPORTED_CATEGORY',
     'GENERIC_NAME',
     'CHAIN_OR_GENERIC_BUSINESS',
+    'PRIVATE_LODGING_AMENITY',
     'TRANSPORT_ONLY',
   ])
   if (reasons.some((reason) => hardRejects.has(reason))) return 'rejected'
@@ -87,8 +100,14 @@ export function validateImportCandidate(
   if (isGenericName(candidate.name)) reasons.push('GENERIC_NAME')
   if (!hasStrongIdentitySignal(candidate)) reasons.push('LOW_IDENTITY_SIGNAL')
   if (isChainOrGenericBusiness(candidate)) reasons.push('CHAIN_OR_GENERIC_BUSINESS')
+  if (privateLodgingAmenityAssessment(candidate).isPrivateLodgingAmenity) {
+    reasons.push('PRIVATE_LODGING_AMENITY')
+  }
   if (isTransportOnlyName(candidate.name) || transportOnlyAssessment(candidate).isTransportOnly) {
     reasons.push('TRANSPORT_ONLY')
+  }
+  if (naturalFeatureAssessment(candidate).isGeographicFeatureOnly) {
+    reasons.push('VISITOR_ACCESS_EVIDENCE_MISSING')
   }
 
   return { status: statusForReasons([...new Set(reasons)]), reasons: [...new Set(reasons)] }

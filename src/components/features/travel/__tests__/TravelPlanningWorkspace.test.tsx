@@ -79,6 +79,7 @@ async function travelFixtures() {
   })
   const hotels = await new MockHotelOfferProvider().searchHotels({
     cityId: '11111111-1111-4111-8111-111111111111',
+    destinationSlug: 'phu-quoc',
     checkInDate: '2026-09-12',
     checkOutDate: '2026-09-15',
     adults: 2,

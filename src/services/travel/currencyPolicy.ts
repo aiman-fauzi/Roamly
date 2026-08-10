@@ -2,10 +2,13 @@ const APPLICATION_FALLBACK_CURRENCY = 'USD'
 
 const ORIGIN_AIRPORT_DEFAULT_CURRENCIES: Record<string, string> = {
   KUL: 'MYR',
+  BKK: 'THB',
+  DMK: 'THB',
 }
 
 const ORIGIN_COUNTRY_DEFAULT_CURRENCIES: Array<{ currency: string; terms: string[] }> = [
   { currency: 'MYR', terms: ['malaysia'] },
+  { currency: 'THB', terms: ['thailand'] },
   { currency: 'SGD', terms: ['singapore'] },
   { currency: 'VND', terms: ['vietnam', 'viet nam'] },
   { currency: 'USD', terms: ['united states', 'usa'] },

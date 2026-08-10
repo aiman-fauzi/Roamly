@@ -160,6 +160,7 @@ export class TripTravelSearchRequestService {
     }
     const hotelRequest: HotelSearchRequest = {
       cityId: destinationCity.id,
+      destinationSlug: destinationCity.slug,
       checkInDate: overrides.checkInDate ?? departureDate,
       checkOutDate: overrides.checkOutDate ?? returnDate,
       adults,

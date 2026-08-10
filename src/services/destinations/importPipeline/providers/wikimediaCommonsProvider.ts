@@ -19,19 +19,14 @@ interface CommonsImageInfoPayload {
   }
 }
 
-const FREE_LICENSE_TERMS = [
-  'cc0',
-  'cc by',
-  'cc-by',
-  'cc by-sa',
-  'cc-by-sa',
-  'public domain',
-  'pd',
-]
+const FREE_LICENSE_TERMS = ['cc0', 'cc by', 'cc-by', 'cc by-sa', 'cc-by-sa', 'public domain', 'pd']
 
 function stripHtml(value: string | undefined): string | null {
   if (!value) return null
-  const stripped = value.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim()
+  const stripped = value
+    .replace(/<[^>]*>/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
   return stripped || null
 }
 
@@ -39,6 +34,10 @@ function isFreeLicense(value: string | null): boolean {
   if (!value) return false
   const normalized = value.toLowerCase()
   return FREE_LICENSE_TERMS.some((term) => normalized.includes(term))
+}
+
+function firstNonBlankHtmlValue(values: Array<string | undefined>): string | null {
+  return values.map(stripHtml).find((value): value is string => Boolean(value)) ?? null
 }
 
 function commonsApiUrl(params: Record<string, string>): string {
@@ -63,7 +62,11 @@ function parseImageInfo(payload: string): LicensedImageAttribution | null {
   const author = stripHtml(metadata.Artist?.value ?? metadata.Credit?.value)
   const license = stripHtml(metadata.LicenseShortName?.value ?? metadata.License?.value)
   const licenseUrl = stripHtml(metadata.LicenseUrl?.value)
-  const attribution = stripHtml(metadata.Attribution?.value ?? metadata.Credit?.value ?? metadata.Artist?.value)
+  const attribution = firstNonBlankHtmlValue([
+    metadata.Attribution?.value,
+    metadata.Credit?.value,
+    metadata.Artist?.value,
+  ])
   if (!author || !license || !licenseUrl || !attribution || !isFreeLicense(license)) return null
 
   return {
@@ -79,7 +82,9 @@ function parseImageInfo(payload: string): LicensedImageAttribution | null {
 
 function parseFirstCategoryFile(payload: string): string | null {
   const parsed = JSON.parse(payload) as CommonsImageInfoPayload
-  const title = parsed.query?.categorymembers?.find((member) => member.title?.startsWith('File:'))?.title
+  const title = parsed.query?.categorymembers?.find((member) =>
+    member.title?.startsWith('File:')
+  )?.title
   return title ?? null
 }
 
@@ -100,7 +105,9 @@ export class WikimediaCommonsProvider {
     return parseImageInfo(response.text)
   }
 
-  async fetchFirstLicensedCategoryImage(category: string): Promise<LicensedImageAttribution | null> {
+  async fetchFirstLicensedCategoryImage(
+    category: string
+  ): Promise<LicensedImageAttribution | null> {
     const categoryTitle = category.startsWith('Category:') ? category : `Category:${category}`
     const categoryResponse = await this.httpClient.get(
       'wikimedia-commons',

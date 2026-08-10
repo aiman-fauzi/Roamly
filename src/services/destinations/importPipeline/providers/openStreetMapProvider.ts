@@ -7,7 +7,10 @@ import {
   normalizeCandidateName,
   normalizeNameIdentityKeys,
 } from '@/services/destinations/importPipeline/utils'
-import { assertDestinationSourceUsable, attributionForSource } from '@/services/destinations/sources/sourceRegistry'
+import {
+  assertDestinationSourceUsable,
+  attributionForSource,
+} from '@/services/destinations/sources/sourceRegistry'
 
 type OsmTags = Record<string, string | undefined>
 
@@ -42,7 +45,10 @@ function bbox(area: DestinationImportArea): string {
   return `${south},${west},${north},${east}`
 }
 
-export function buildOpenStreetMapAttractionQuery(area: DestinationImportArea, limit: number): string {
+export function buildOpenStreetMapAttractionQuery(
+  area: DestinationImportArea,
+  limit: number
+): string {
   const areaBox = bbox(area)
   const relationClause = area.osmRelationId
     ? `rel(${escapeOverpass(area.osmRelationId)}); map_to_area -> .searchArea;`
@@ -58,6 +64,7 @@ ${relationClause}
   nwr["heritage"]${selectorArea};
   nwr["natural"~"^(beach|peak|waterfall)$"]${selectorArea};
   nwr["leisure"~"^(park|nature_reserve)$"]${selectorArea};
+  nwr["aerialway"~"^(cable_car|gondola)$"]${selectorArea};
   nwr["amenity"="place_of_worship"]${selectorArea};
   nwr["amenity"~"^(arts_centre|theatre|marketplace)$"]${selectorArea};
   nwr["shop"="marketplace"]${selectorArea};
@@ -75,7 +82,10 @@ function parseOsmPayload(payload: string): OsmPayload {
 function readTags(element: OsmElement): OsmTags {
   if (!element.tags || typeof element.tags !== 'object') return {}
   return Object.fromEntries(
-    Object.entries(element.tags).map(([key, value]) => [key, typeof value === 'string' ? value : undefined])
+    Object.entries(element.tags).map(([key, value]) => [
+      key,
+      typeof value === 'string' ? value : undefined,
+    ])
   )
 }
 
@@ -101,7 +111,11 @@ function wikipediaUrlFromTag(value: string | undefined): string | null {
   return `https://${language}.wikipedia.org/wiki/${encodeURIComponent(title.replace(/\s+/g, '_'))}`
 }
 
-function normalizeOsmElement(element: OsmElement, area: DestinationImportArea, discoveredAt: Date): NormalizedDestinationCandidate | null {
+function normalizeOsmElement(
+  element: OsmElement,
+  area: DestinationImportArea,
+  discoveredAt: Date
+): NormalizedDestinationCandidate | null {
   const tags = readTags(element)
   const names = buildDestinationNames({ tags, countryCode: area.countryCode })
   const type = element.type ?? 'node'
@@ -152,6 +166,7 @@ function normalizeOsmElement(element: OsmElement, area: DestinationImportArea, d
       tags.heritage,
       tags.natural,
       tags.leisure,
+      tags.aerialway,
       tags.amenity,
       tags.shop,
     ].filter((tag): tag is string => Boolean(tag)),
@@ -182,19 +197,26 @@ export class OpenStreetMapAttractionProvider {
   constructor(private readonly httpClient = new DestinationImportHttpClient()) {}
 
   buildUrl(area: DestinationImportArea, limit: number): string {
-    const endpoint = process.env.OVERPASS_API_URL ?? assertDestinationSourceUsable('openstreetmap-overpass').baseUrl
+    const endpoint =
+      process.env.OVERPASS_API_URL ??
+      assertDestinationSourceUsable('openstreetmap-overpass').baseUrl
     const query = buildOpenStreetMapAttractionQuery(area, limit)
     return `${endpoint}?data=${encodeURIComponent(query)}`
   }
 
-  async discover(options: OpenStreetMapDiscoveryOptions): Promise<NormalizedDestinationCandidate[]> {
+  async discover(
+    options: OpenStreetMapDiscoveryOptions
+  ): Promise<NormalizedDestinationCandidate[]> {
     const httpClient = options.httpClient ?? this.httpClient
     const url = this.buildUrl(options.area, options.limit)
-    const response = await httpClient.get('openstreetmap-overpass', url, { cacheTtlMs: 60 * 60 * 1000 })
+    const response = await httpClient.get('openstreetmap-overpass', url, {
+      cacheTtlMs: 60 * 60 * 1000,
+    })
     const payload = parseOsmPayload(response.text)
     const discoveredAt = new Date()
 
-    return (payload.elements ?? [])
-      .flatMap((element) => normalizeOsmElement(element, options.area, discoveredAt) ?? [])
+    return (payload.elements ?? []).flatMap(
+      (element) => normalizeOsmElement(element, options.area, discoveredAt) ?? []
+    )
   }
 }

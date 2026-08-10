@@ -10,7 +10,10 @@ import type {
 import {
   hasStrongIdentitySignal,
   isCoordinateInsideArea,
+  naturalFeatureAssessment,
   normalizeCandidateName,
+  privateLodgingAmenityAssessment,
+  publicVisitorAttractionEvidence,
   strongIdentitySignals,
   transportOnlyAssessment,
   validCoordinate,
@@ -28,6 +31,7 @@ function statusFor(score: number, reasons: ImportValidationReason[]): ImportVali
         'UNSUPPORTED_CATEGORY',
         'GENERIC_NAME',
         'CHAIN_OR_GENERIC_BUSINESS',
+        'PRIVATE_LODGING_AMENITY',
         'TRANSPORT_ONLY',
         'SOURCE_DISABLED',
         'SOURCE_LICENSE_MISSING',
@@ -37,6 +41,8 @@ function statusFor(score: number, reasons: ImportValidationReason[]): ImportVali
   ) {
     return 'rejected'
   }
+  if (reasons.includes('VISITOR_ACCESS_EVIDENCE_MISSING'))
+    return score >= 55 ? 'review' : 'rejected'
   if (reasons.includes('LOW_IDENTITY_SIGNAL')) return score >= 55 ? 'review' : 'rejected'
   if (score >= 80) return 'accepted'
   if (score >= 55) return 'review'
@@ -73,7 +79,8 @@ export function scoreImportReadiness(input: {
 
   const bounded = Math.max(0, Math.min(100, score))
   const reasons = [...new Set(validationReasons)]
-  if (bounded < 55 && !reasons.includes('LOW_IMPORT_READINESS')) reasons.push('LOW_IMPORT_READINESS')
+  if (bounded < 55 && !reasons.includes('LOW_IMPORT_READINESS'))
+    reasons.push('LOW_IMPORT_READINESS')
 
   return {
     score: bounded,
@@ -94,7 +101,8 @@ function tagValue(candidate: NormalizedDestinationCandidate, key: string): strin
 function weaklyNamed(candidate: NormalizedDestinationCandidate): boolean {
   const normalized = normalizeCandidateName(candidate.name)
   if (!normalized && !candidate.names.local) return true
-  if (['artwork', 'landmark', 'monument', 'memorial', 'statue', 'shrine'].includes(normalized)) return true
+  if (['artwork', 'landmark', 'monument', 'memorial', 'statue', 'shrine'].includes(normalized))
+    return true
   return candidate.nameIdentityKeys.length === 0
 }
 
@@ -114,15 +122,9 @@ function administrativeOrFacilitySignal(candidate: NormalizedDestinationCandidat
 
 function subordinateObjectSignal(candidate: NormalizedDestinationCandidate): boolean {
   const normalized = normalizeCandidateName(candidate.name)
-  return [
-    'entrance',
-    'gate',
-    'pier',
-    'platform',
-    'stop',
-    'station entrance',
-    'ticket office',
-  ].some((term) => normalized.includes(term))
+  return ['entrance', 'gate', 'pier', 'platform', 'stop', 'station entrance', 'ticket office'].some(
+    (term) => normalized.includes(term)
+  )
 }
 
 function minorArtworkOrMonumentSignal(candidate: NormalizedDestinationCandidate): boolean {
@@ -163,26 +165,36 @@ function tourismRelevance(candidate: NormalizedDestinationCandidate): number {
     zoo: 86,
     aquarium: 86,
     theme_park: 86,
+    safari: 88,
     historic: 84,
     heritage: 84,
     place_of_worship: 82,
     park: 78,
     nature_reserve: 78,
+    national_park: 84,
     market: 76,
+    night_market: 84,
+    fishing_village: 72,
+    local_experience: 70,
     cultural_venue: 76,
     artwork: 62,
     landmark: 58,
     beach: 82,
+    island: 78,
+    cable_car: 86,
     peak: 72,
     waterfall: 82,
     other: 25,
   }
   let score = categoryScore[candidate.category] ?? 40
   if (candidate.wikidataId || candidate.wikipediaUrl || candidate.websiteUrl) score += 8
+  if (publicVisitorAttractionEvidence(candidate).length >= 2) score += 4
   if (minorArtworkOrMonumentSignal(candidate)) score -= candidate.wikidataId ? 8 : 18
   if (administrativeOrFacilitySignal(candidate) && !candidate.wikidataId) score -= 20
   if (subordinateObjectSignal(candidate) && candidate.category !== 'historic') score -= 18
   if (transportOnlyAssessment(candidate).isTransportOnly) score -= 50
+  if (privateLodgingAmenityAssessment(candidate).isPrivateLodgingAmenity) score -= 45
+  if (naturalFeatureAssessment(candidate).isGeographicFeatureOnly) score -= 12
   return bounded(score)
 }
 
@@ -193,13 +205,20 @@ function itineraryUsefulness(candidate: NormalizedDestinationCandidate): number 
   if (candidate.websiteUrl) score += 5
   if (candidate.imageUrl && candidate.imageLicense && candidate.imageAttribution) score += 5
   if (!candidate.names.english) score -= 3
-  if (candidate.category === 'artwork' && !candidate.wikidataId && !candidate.wikipediaUrl) score -= 12
+  if (candidate.category === 'artwork' && !candidate.wikidataId && !candidate.wikipediaUrl)
+    score -= 12
   if (subordinateObjectSignal(candidate)) score -= 12
-  if (administrativeOrFacilitySignal(candidate) && !candidate.websiteUrl && !candidate.wikidataId) score -= 14
+  if (administrativeOrFacilitySignal(candidate) && !candidate.websiteUrl && !candidate.wikidataId)
+    score -= 14
+  if (privateLodgingAmenityAssessment(candidate).isPrivateLodgingAmenity) score -= 45
+  if (naturalFeatureAssessment(candidate).isGeographicFeatureOnly) score -= 12
   return bounded(score)
 }
 
-function localityConfidence(candidate: NormalizedDestinationCandidate, area: DestinationImportArea): number {
+function localityConfidence(
+  candidate: NormalizedDestinationCandidate,
+  area: DestinationImportArea
+): number {
   if (!validCoordinate(candidate.latitude, candidate.longitude)) return 0
   let score = isCoordinateInsideArea(area, candidate.latitude, candidate.longitude) ? 78 : 20
   const locality = candidate.locality ? normalizeCandidateName(candidate.locality) : ''
@@ -249,6 +268,14 @@ function reviewReasons(input: {
   if (qualityScores.itineraryUsefulness < 65) reasons.push('LOW_ITINERARY_USEFULNESS')
   if (candidate.category === 'landmark' && tagValue(candidate, 'tourism') === 'attraction') {
     reasons.push('GENERIC_LANDMARK_FROM_TOURISM_ATTRACTION')
+  }
+  if (privateLodgingAmenityAssessment(candidate).isPrivateLodgingAmenity) {
+    reasons.push('PRIVATE_LODGING_AMENITY')
+  }
+  const naturalAssessment = naturalFeatureAssessment(candidate)
+  if (naturalAssessment.isGeographicFeatureOnly) {
+    reasons.push('GEOGRAPHIC_FEATURE_ONLY')
+    reasons.push('VISITOR_ACCESS_EVIDENCE_MISSING')
   }
   if (weaklyNamed(candidate)) reasons.push('WEAK_OR_GENERIC_NAME')
   if (subordinateObjectSignal(candidate)) reasons.push('SUBORDINATE_OBJECT_OR_ENTRANCE')

@@ -2,26 +2,36 @@
 
 > **Project:** Roamly - AI-Powered Travel Planning SaaS
 > **Tagline:** Plan Less. Explore More.
-> **Last Updated:** 2026-08-07
+> **Last Updated:** 2026-08-10
 > **Stack:** Next.js 16, TypeScript, Tailwind CSS, Supabase, Prisma, Google Gemini
 
 ---
 
 ## Overall Status
 
-| Phase | Name | Status | Notes |
-|-------|------|--------|-------|
-| 0 | Foundation | Complete | Folder structure, config, schema, types, Prisma generation script |
-| 1 | Authentication | Complete | Email/password UI, Google OAuth callback, profile seeding, Next proxy auth guard |
-| 2 | Profile | Complete | Profile API, hook, profile card, avatar upload with validation |
-| 3 | Trip & Questionnaire | Complete | Trip routes, preferences route, persisted 9-step questionnaire flow |
-| 4 | AI Itinerary Generation | Complete | Generation route, Gemini provider integration, itinerary display |
-| 5 | Dashboard & Trip History | Complete | Dashboard, trip list/cards, empty state, optimistic delete, app shell |
-| 6 | Polish & QA | Partial | Local code verification passes; external E2E, real Supabase/Gemini, and responsive/a11y browser QA still require configured runtime |
+| Phase | Name                     | Status   | Notes                                                                                                                               |
+| ----- | ------------------------ | -------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| 0     | Foundation               | Complete | Folder structure, config, schema, types, Prisma generation script                                                                   |
+| 1     | Authentication           | Complete | Email/password UI, Google OAuth callback, profile seeding, Next proxy auth guard                                                    |
+| 2     | Profile                  | Complete | Profile API, hook, profile card, avatar upload with validation                                                                      |
+| 3     | Trip & Questionnaire     | Complete | Trip routes, preferences route, persisted 9-step questionnaire flow                                                                 |
+| 4     | AI Itinerary Generation  | Complete | Generation route, Gemini provider integration, itinerary display                                                                    |
+| 5     | Dashboard & Trip History | Complete | Dashboard, trip list/cards, empty state, optimistic delete, app shell                                                               |
+| 6     | Polish & QA              | Partial  | Local code verification passes; external E2E, real Supabase/Gemini, and responsive/a11y browser QA still require configured runtime |
 
 ---
 
 ## Completed In This Pass
+
+### Kuala Lumpur and Bangkok Golden Travel Expansion
+
+- Expanded the existing deterministic providers with exact `KUL <-> BKK` and `KUL <-> DMK` routes, separate BKK/DMK airport metadata, and six fictional hotels each for Bangkok and Kuala Lumpur.
+- Added stable destination resolution for Kuala Lumpur, Bangkok, and Phu Quoc while keeping airport codes distinct from destination IDs and rejecting unknown or mismatched routes.
+- Added modeled BKK, DMK, and KUL timing buffers, preserved origin-first currency resolution, and extended additive hotel-area planning influence without excluding distant strong matches such as Batu Caves.
+- Validated 18 curated Kuala Lumpur records, excluded three production duplicates, and committed a checksum-backed allowlist of 15 records. Production Kuala Lumpur now has 35 active attractions, 12 active licensed images, and 56 attraction provenance rows.
+- Fixed the importer's shared-tag write path so connecting an existing tag no longer changes its metadata. The ten timestamps touched during the pilot were transactionally restored, returning Bangkok and Phu Quoc to their exact pre-import hashes.
+- Verified the Kuala Lumpur import rerun as 15 exact duplicates and 15 skips with no destination writes. No schema migration was required.
+- Kept local Kuala Lumpur `self_arrival` out of scope because the current trusted profile requires a flight pair; Kuala Lumpur golden tests use BKK or DMK as the origin.
 
 ### Itinerary Revision History and Animated Map
 
@@ -104,17 +114,17 @@ Current unit coverage verifies questionnaire validation/serialization and range/
 
 ## Verification
 
-| Command | Status | Notes |
-|---------|--------|-------|
-| `npm run db:generate` | Passed | Prisma Client generated from `src/db/schema.prisma` |
-| `npm run typecheck` | Passed | `tsc --noEmit` |
-| `npm run lint` | Passed | 5 existing console warnings in destination pipeline/audit files; 0 errors |
-| `npm run test` | Passed | 57 files, 340 tests |
-| `npm run build` | Passed | Next.js 16.3.0 production build |
-| `npm audit --omit=dev` | Passed | Production dependency tree reports 0 vulnerabilities |
-| Local dev server | Passed | `http://localhost:3000/` returned HTTP 200 after elevated persistent launch |
-| Local production server | Passed | `next start -p 3210` returned HTTP 200 |
-| Live Gemini dry-run | Passed | Kuala Lumpur, 4 candidates, 2.8s provider latency, 4 valid items, 0 rejected/unknown/duplicate IDs |
+| Command                 | Status | Notes                                                                                              |
+| ----------------------- | ------ | -------------------------------------------------------------------------------------------------- |
+| `npm run db:generate`   | Passed | Prisma Client generated from `src/db/schema.prisma`                                                |
+| `npm run typecheck`     | Passed | `tsc --noEmit`                                                                                     |
+| `npm run lint`          | Passed | 5 existing console warnings in destination pipeline/audit files; 0 errors                          |
+| `npm run test`          | Passed | 59 files, 364 tests                                                                                |
+| `npm run build`         | Passed | Next.js 16.3.0 production build                                                                    |
+| `npm audit --omit=dev`  | Passed | Production dependency tree reports 0 vulnerabilities                                               |
+| Local dev server        | Passed | `http://localhost:3000/` returned HTTP 200 after elevated persistent launch                        |
+| Local production server | Passed | `next start -p 3210` returned HTTP 200                                                             |
+| Live Gemini dry-run     | Passed | Kuala Lumpur, 4 candidates, 2.8s provider latency, 4 valid items, 0 rejected/unknown/duplicate IDs |
 
 ---
 

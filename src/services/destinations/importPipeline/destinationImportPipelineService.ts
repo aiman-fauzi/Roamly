@@ -1,10 +1,18 @@
-import { DestinationFactEntityType, DestinationImportSource, type Prisma, type PrismaClient } from '@prisma/client'
+import {
+  DestinationFactEntityType,
+  DestinationImportSource,
+  type Prisma,
+  type PrismaClient,
+} from '@prisma/client'
 
 import { prisma } from '@/db/client'
 import { slugify } from '@/import/normalization'
 import { evaluateDuplicateCandidate } from '@/services/destinations/importPipeline/deduplication'
 import type { DestinationImportArea } from '@/services/destinations/importPipeline/destinationAreas'
-import { DestinationImportHttpClient, type DestinationImportFetcher } from '@/services/destinations/importPipeline/httpClient'
+import {
+  DestinationImportHttpClient,
+  type DestinationImportFetcher,
+} from '@/services/destinations/importPipeline/httpClient'
 import {
   candidateImportConfidence,
   imageSourceRecordId,
@@ -13,7 +21,11 @@ import {
   type SourceProvenanceMergeState,
 } from '@/services/destinations/importPipeline/mergeProtection'
 import { OpenStreetMapAttractionProvider } from '@/services/destinations/importPipeline/providers/openStreetMapProvider'
-import { WikidataProvider, type WikidataEntityMetadata } from '@/services/destinations/importPipeline/providers/wikidataProvider'
+import {
+  WikidataProvider,
+  type WikidataEntityMetadata,
+  type WikidataSearchResult,
+} from '@/services/destinations/importPipeline/providers/wikidataProvider'
 import { WikimediaCommonsProvider } from '@/services/destinations/importPipeline/providers/wikimediaCommonsProvider'
 import {
   scoreDestinationCandidateQuality,
@@ -40,15 +52,22 @@ import {
   strongIdentitySignals,
 } from '@/services/destinations/importPipeline/utils'
 import { validateImportCandidate } from '@/services/destinations/importPipeline/validation'
-import { attributionForSource } from '@/services/destinations/sources/sourceRegistry'
+import {
+  attributionForSource,
+  getDestinationSourceDefinition,
+} from '@/services/destinations/sources/sourceRegistry'
 
 interface DestinationImportPipelineServiceOptions {
   db?: PrismaClient
   fetcher?: DestinationImportFetcher
   httpClient?: DestinationImportHttpClient
   osmProvider?: Pick<OpenStreetMapAttractionProvider, 'discover'>
-  wikidataProvider?: Pick<WikidataProvider, 'fetchEntityMetadata'>
-  commonsProvider?: Pick<WikimediaCommonsProvider, 'fetchLicensedImageByFileName' | 'fetchFirstLicensedCategoryImage'>
+  wikidataProvider?: Pick<WikidataProvider, 'fetchEntityMetadata'> &
+    Partial<Pick<WikidataProvider, 'searchEntities'>>
+  commonsProvider?: Pick<
+    WikimediaCommonsProvider,
+    'fetchLicensedImageByFileName' | 'fetchFirstLicensedCategoryImage'
+  >
 }
 
 function toNumber(value: unknown): number | null {
@@ -101,6 +120,101 @@ function parseExternalIds(value: unknown): {
   }
 }
 
+function sourceLicense(candidate: NormalizedDestinationCandidate): {
+  name: string | null
+  url: string | null
+} {
+  const registered = getDestinationSourceDefinition(candidate.sourceId)
+  return {
+    name: candidate.contentLicense ?? registered?.licenseName ?? null,
+    url: registered?.licenseUrl ?? null,
+  }
+}
+
+function sourceAttribution(sourceId: string, fallback?: string | null): string | null {
+  try {
+    return attributionForSource(sourceId)
+  } catch {
+    return fallback ?? null
+  }
+}
+
+function isCuratedCandidate(candidate: NormalizedDestinationCandidate): boolean {
+  return candidate.sourceId === 'roamly-curated'
+}
+
+interface CuratedSourceReferencePayload {
+  sourceId?: unknown
+  sourceName?: unknown
+  sourceUrl?: unknown
+  sourceRecordId?: unknown
+  checkedAt?: unknown
+  factualFieldsSupported?: unknown
+  notes?: unknown
+}
+
+function curatedSourceReferences(candidate: NormalizedDestinationCandidate): Array<{
+  sourceProvider: string
+  sourceName: string | null
+  sourceRecordId: string
+  sourceUrl: string | null
+  payload: CuratedSourceReferencePayload
+}> {
+  if (!isCuratedCandidate(candidate)) return []
+  const raw = candidate.rawSourcePayload
+  if (!raw || typeof raw !== 'object') return []
+  const references = (raw as { sourceReferences?: unknown }).sourceReferences
+  if (!Array.isArray(references)) return []
+
+  return references
+    .map((reference): ReturnType<typeof curatedSourceReferences>[number] | null => {
+      if (!reference || typeof reference !== 'object') return null
+      const payload = reference as CuratedSourceReferencePayload
+      const sourceProvider = typeof payload.sourceId === 'string' ? payload.sourceId : null
+      const sourceRecordId =
+        typeof payload.sourceRecordId === 'string' && payload.sourceRecordId.trim()
+          ? payload.sourceRecordId.trim()
+          : null
+      if (!sourceProvider || !sourceRecordId) return null
+      const supportedFields = Array.isArray(payload.factualFieldsSupported)
+        ? payload.factualFieldsSupported.filter(
+            (field): field is string => typeof field === 'string'
+          )
+        : []
+      if (
+        !candidate.imageUrl &&
+        supportedFields.length > 0 &&
+        supportedFields.every((field) => field === 'image')
+      ) {
+        return null
+      }
+      return {
+        sourceProvider,
+        sourceName: typeof payload.sourceName === 'string' ? payload.sourceName : null,
+        sourceRecordId,
+        sourceUrl: typeof payload.sourceUrl === 'string' ? payload.sourceUrl : null,
+        payload,
+      }
+    })
+    .filter((reference): reference is NonNullable<typeof reference> => Boolean(reference))
+}
+
+function curatedReferenceExternalIds(
+  candidate: NormalizedDestinationCandidate,
+  reference: ReturnType<typeof curatedSourceReferences>[number]
+): Prisma.InputJsonObject {
+  return {
+    curatedBy: candidate.sourceRecordId,
+    sourceName: reference.sourceName,
+    checkedAt: typeof reference.payload.checkedAt === 'string' ? reference.payload.checkedAt : null,
+    factualFieldsSupported: Array.isArray(reference.payload.factualFieldsSupported)
+      ? reference.payload.factualFieldsSupported.filter(
+          (field): field is string => typeof field === 'string'
+        )
+      : [],
+  }
+}
+
 function isMissingProvenanceTableError(error: unknown): boolean {
   if (!error || typeof error !== 'object') return false
   const maybePrismaError = error as { code?: unknown; message?: unknown }
@@ -111,11 +225,18 @@ function isMissingProvenanceTableError(error: unknown): boolean {
   )
 }
 
-function localityMismatch(candidate: NormalizedDestinationCandidate, area: DestinationImportArea): boolean {
+function localityMismatch(
+  candidate: NormalizedDestinationCandidate,
+  area: DestinationImportArea
+): boolean {
   if (!candidate.locality) return false
   const expected = new Set([area.name, ...area.aliases].map(normalizeCandidateName))
   const locality = normalizeCandidateName(candidate.locality)
-  return locality.length > 0 && !expected.has(locality) && locality !== normalizeCandidateName(area.countryName)
+  return (
+    locality.length > 0 &&
+    !expected.has(locality) &&
+    locality !== normalizeCandidateName(area.countryName)
+  )
 }
 
 function mergeEnrichment(
@@ -132,17 +253,39 @@ function mergeEnrichment(
     (wikidataEnglishName ? 'wikidata:en-label' : wikipediaEnglishName ? 'wikipedia:en-title' : null)
   return {
     ...candidate,
-    aliases: [...new Set([...candidate.aliases, ...(metadata?.aliases ?? []), wikidataEnglishName, wikipediaEnglishName].filter(Boolean) as string[])],
+    aliases: [
+      ...new Set(
+        [
+          ...candidate.aliases,
+          ...(metadata?.aliases ?? []),
+          wikidataEnglishName,
+          wikipediaEnglishName,
+        ].filter(Boolean) as string[]
+      ),
+    ],
     nameIdentityKeys: [
       ...new Set([
         ...candidateNameIdentityKeys(candidate),
-        ...normalizeNameIdentityKeys([...(metadata?.aliases ?? []), wikidataEnglishName, wikipediaEnglishName]),
+        ...normalizeNameIdentityKeys([
+          ...(metadata?.aliases ?? []),
+          wikidataEnglishName,
+          wikipediaEnglishName,
+        ]),
       ]),
     ],
     names: {
       ...candidate.names,
       english: englishName,
-      aliases: [...new Set([...candidate.names.aliases, ...(metadata?.aliases ?? []), wikidataEnglishName, wikipediaEnglishName].filter(Boolean) as string[])],
+      aliases: [
+        ...new Set(
+          [
+            ...candidate.names.aliases,
+            ...(metadata?.aliases ?? []),
+            wikidataEnglishName,
+            wikipediaEnglishName,
+          ].filter(Boolean) as string[]
+        ),
+      ],
     },
     englishNameSource,
     websiteUrl: candidate.websiteUrl ?? metadata?.officialWebsite ?? null,
@@ -158,16 +301,90 @@ function mergeEnrichment(
   }
 }
 
-function coordinateAgrees(candidate: NormalizedDestinationCandidate, metadata: WikidataEntityMetadata | null): boolean {
+function coordinateAgrees(
+  candidate: NormalizedDestinationCandidate,
+  metadata: WikidataEntityMetadata | null
+): boolean {
   if (!metadata?.coordinate) return true
   return distanceMeters(candidate, metadata.coordinate) <= 1000
 }
 
-function actionFor(decision: DestinationImportCandidateDecision): DestinationImportCandidateDecision['proposedAction'] {
+const MAX_WIKIDATA_SEARCH_MATCH_DISTANCE_METERS = 3000
+
+function candidateSearchQueries(candidate: NormalizedDestinationCandidate): string[] {
+  const values = [
+    candidate.names.english,
+    candidate.name,
+    candidate.names.local,
+    ...candidate.names.aliases,
+    ...candidate.aliases,
+  ]
+  return [
+    ...new Set(
+      values
+        .map((value) => value?.trim())
+        .filter((value): value is string =>
+          Boolean(value && normalizeNameCandidateForSearch(value).length >= 4)
+        )
+    ),
+  ].slice(0, 3)
+}
+
+function normalizeNameCandidateForSearch(value: string): string {
+  return normalizeCandidateName(value) || value.trim().toLowerCase()
+}
+
+function wikidataCandidateNameKeys(
+  searchResult: WikidataSearchResult,
+  metadata: WikidataEntityMetadata
+): string[] {
+  return normalizeNameIdentityKeys([
+    searchResult.label,
+    ...searchResult.aliases,
+    metadata.englishLabel,
+    metadata.englishWikipediaTitle,
+    ...metadata.aliases,
+  ])
+}
+
+function wikidataNameMatchesCandidate(
+  candidate: NormalizedDestinationCandidate,
+  searchResult: WikidataSearchResult,
+  metadata: WikidataEntityMetadata
+): boolean {
+  const candidateKeys = new Set(candidateNameIdentityKeys(candidate))
+  if (candidateKeys.size === 0) return false
+  return wikidataCandidateNameKeys(searchResult, metadata).some((key) => candidateKeys.has(key))
+}
+
+function wikidataCoordinateMatchesCandidate(
+  candidate: NormalizedDestinationCandidate,
+  area: DestinationImportArea,
+  metadata: WikidataEntityMetadata
+): boolean {
+  if (!metadata.coordinate) return false
+  if (!isCoordinateInsideArea(area, metadata.coordinate.latitude, metadata.coordinate.longitude))
+    return false
+  return distanceMeters(candidate, metadata.coordinate) <= MAX_WIKIDATA_SEARCH_MATCH_DISTANCE_METERS
+}
+
+function wikidataHasEntityConfidence(metadata: WikidataEntityMetadata): boolean {
+  return Boolean(
+    (metadata.instanceOfIds?.length ?? 0) > 0 || metadata.wikipediaUrl || metadata.officialWebsite
+  )
+}
+
+function actionFor(
+  decision: DestinationImportCandidateDecision
+): DestinationImportCandidateDecision['proposedAction'] {
   if (decision.importReadiness.status === 'rejected') return 'skip'
   if (decision.importReadiness.status === 'review') return 'review'
   if (decision.duplicateDecision === 'new') return 'insert'
-  if (decision.duplicateDecision === 'probable_duplicate' && decision.duplicateOf?.startsWith('ATTRACTION:')) return 'update'
+  if (
+    decision.duplicateDecision === 'probable_duplicate' &&
+    decision.duplicateOf?.startsWith('ATTRACTION:')
+  )
+    return 'update'
   return 'review'
 }
 
@@ -192,7 +409,9 @@ function stableAttractionSlug(candidate: NormalizedDestinationCandidate): string
   return slugify(candidate.sourceRecordId).slice(0, 220)
 }
 
-function manifestCandidateIds(manifest: DestinationImportPilotManifest | null | undefined): Set<string> {
+function manifestCandidateIds(
+  manifest: DestinationImportPilotManifest | null | undefined
+): Set<string> {
   return new Set(manifest?.candidates.map(manifestSourceRecordId) ?? [])
 }
 
@@ -210,28 +429,42 @@ function verifyManifestForDecisions(
   decisions: DestinationImportCandidateDecision[]
 ): void {
   if (manifest.areaSlug !== options.area.slug) {
-    throw new Error(`Manifest area ${manifest.areaSlug} does not match requested area ${options.area.slug}.`)
+    throw new Error(
+      `Manifest area ${manifest.areaSlug} does not match requested area ${options.area.slug}.`
+    )
   }
   if (manifest.provider !== options.provider) {
-    throw new Error(`Manifest provider ${manifest.provider} does not match requested provider ${options.provider}.`)
+    throw new Error(
+      `Manifest provider ${manifest.provider} does not match requested provider ${options.provider}.`
+    )
   }
   if (manifest.limit !== options.limit) {
-    throw new Error(`Manifest limit ${manifest.limit} does not match requested limit ${options.limit}.`)
+    throw new Error(
+      `Manifest limit ${manifest.limit} does not match requested limit ${options.limit}.`
+    )
   }
 
-    const decisionsBySourceId = new Map(decisions.map((decision) => [decision.candidate.sourceRecordId, decision]))
+  const decisionsBySourceId = new Map(
+    decisions.map((decision) => [decision.candidate.sourceRecordId, decision])
+  )
   for (const manifestCandidate of manifest.candidates) {
     const manifestId = manifestSourceRecordId(manifestCandidate)
     const decision = decisionsBySourceId.get(manifestId)
-    if (!decision) throw new Error(`Manifest candidate missing from live source results: ${manifestId}`)
+    if (!decision)
+      throw new Error(`Manifest candidate missing from live source results: ${manifestId}`)
     const candidate = decision.candidate
     const mismatches: string[] = []
-    if (manifestCandidate.sourceProvider && candidate.sourceId !== manifestCandidate.sourceProvider) {
+    if (
+      manifestCandidate.sourceProvider &&
+      candidate.sourceId !== manifestCandidate.sourceProvider
+    ) {
       mismatches.push('sourceProvider')
     }
     if (candidate.name !== manifestCandidate.name) mismatches.push('name')
-    if ((candidate.names.local ?? null) !== manifestCandidate.localName) mismatches.push('localName')
-    if ((candidate.names.english ?? null) !== manifestCandidate.englishName) mismatches.push('englishName')
+    if ((candidate.names.local ?? null) !== manifestCandidate.localName)
+      mismatches.push('localName')
+    if ((candidate.names.english ?? null) !== manifestCandidate.englishName)
+      mismatches.push('englishName')
     if (
       manifestCandidate.englishNameSource !== undefined &&
       (candidate.englishNameSource ?? null) !== manifestCandidate.englishNameSource
@@ -246,13 +479,21 @@ function verifyManifestForDecisions(
       mismatches.push('subcategories')
     }
     if (!sameCoordinate(candidate.latitude, manifestCandidate.latitude)) mismatches.push('latitude')
-    if (!sameCoordinate(candidate.longitude, manifestCandidate.longitude)) mismatches.push('longitude')
-    if ((candidate.wikidataId ?? null) !== manifestCandidate.wikidataId) mismatches.push('wikidataId')
-    if (manifestCandidate.websiteUrl !== undefined && (candidate.websiteUrl ?? null) !== manifestCandidate.websiteUrl) {
+    if (!sameCoordinate(candidate.longitude, manifestCandidate.longitude))
+      mismatches.push('longitude')
+    if ((candidate.wikidataId ?? null) !== manifestCandidate.wikidataId)
+      mismatches.push('wikidataId')
+    if (
+      manifestCandidate.websiteUrl !== undefined &&
+      (candidate.websiteUrl ?? null) !== manifestCandidate.websiteUrl
+    ) {
       mismatches.push('websiteUrl')
     }
     if ((candidate.sourceUrl ?? null) !== manifestCandidate.sourceUrl) mismatches.push('sourceUrl')
-    if (manifestCandidate.imageUrl !== undefined && (candidate.imageUrl ?? null) !== manifestCandidate.imageUrl) {
+    if (
+      manifestCandidate.imageUrl !== undefined &&
+      (candidate.imageUrl ?? null) !== manifestCandidate.imageUrl
+    ) {
       mismatches.push('imageUrl')
     }
     if (
@@ -267,7 +508,8 @@ function verifyManifestForDecisions(
     ) {
       mismatches.push('imageAuthor')
     }
-    if ((candidate.imageLicense ?? null) !== manifestCandidate.imageLicense) mismatches.push('imageLicense')
+    if ((candidate.imageLicense ?? null) !== manifestCandidate.imageLicense)
+      mismatches.push('imageLicense')
     if (
       manifestCandidate.imageLicenseUrl !== undefined &&
       (candidate.imageLicenseUrl ?? null) !== manifestCandidate.imageLicenseUrl
@@ -285,7 +527,9 @@ function verifyManifestForDecisions(
     }
 
     if (
-      ['probable_duplicate', 'possible_duplicate', 'conflict'].includes(decision.duplicateDecision) &&
+      ['probable_duplicate', 'possible_duplicate', 'conflict'].includes(
+        decision.duplicateDecision
+      ) &&
       decision.proposedAction !== 'update'
     ) {
       throw new Error(
@@ -296,7 +540,9 @@ function verifyManifestForDecisions(
 }
 
 function hasExistingDatabaseMatch(decision: DestinationImportCandidateDecision): boolean {
-  return Boolean(decision.duplicateDiagnostic?.matchedEntityId || decision.duplicateOf?.startsWith('ATTRACTION:'))
+  return Boolean(
+    decision.duplicateDiagnostic?.matchedEntityId || decision.duplicateOf?.startsWith('ATTRACTION:')
+  )
 }
 
 function hasProposedChanges(decision: DestinationImportCandidateDecision): boolean {
@@ -307,18 +553,25 @@ export class DestinationImportPipelineService {
   private readonly db: PrismaClient
   private readonly httpClient: DestinationImportHttpClient
   private readonly osmProvider: Pick<OpenStreetMapAttractionProvider, 'discover'>
-  private readonly wikidataProvider: Pick<WikidataProvider, 'fetchEntityMetadata'>
-  private readonly commonsProvider: Pick<WikimediaCommonsProvider, 'fetchLicensedImageByFileName' | 'fetchFirstLicensedCategoryImage'>
+  private readonly wikidataProvider: Pick<WikidataProvider, 'fetchEntityMetadata'> &
+    Partial<Pick<WikidataProvider, 'searchEntities'>>
+  private readonly commonsProvider: Pick<
+    WikimediaCommonsProvider,
+    'fetchLicensedImageByFileName' | 'fetchFirstLicensedCategoryImage'
+  >
 
   constructor(options: DestinationImportPipelineServiceOptions = {}) {
     this.db = options.db ?? prisma
-    this.httpClient = options.httpClient ?? new DestinationImportHttpClient({ fetcher: options.fetcher })
+    this.httpClient =
+      options.httpClient ?? new DestinationImportHttpClient({ fetcher: options.fetcher })
     this.osmProvider = options.osmProvider ?? new OpenStreetMapAttractionProvider(this.httpClient)
     this.wikidataProvider = options.wikidataProvider ?? new WikidataProvider(this.httpClient)
     this.commonsProvider = options.commonsProvider ?? new WikimediaCommonsProvider(this.httpClient)
   }
 
-  private async existingAttractions(area: DestinationImportArea): Promise<ExistingDestinationForDeduplication[]> {
+  private async existingAttractions(
+    area: DestinationImportArea
+  ): Promise<ExistingDestinationForDeduplication[]> {
     const rows = await this.db.attraction.findMany({
       where: {
         deletedAt: null,
@@ -410,24 +663,33 @@ export class DestinationImportPipelineService {
       address: row.address,
       websiteUrl: row.websiteUrl,
       phone: row.phone,
-      sourceRecordIds: (provenanceByEntity.get(row.id) ?? []).map((provenance) => provenance.sourceRecordId),
+      sourceRecordIds: (provenanceByEntity.get(row.id) ?? []).map(
+        (provenance) => provenance.sourceRecordId
+      ),
       wikidataIds: (provenanceByEntity.get(row.id) ?? [])
         .map((provenance) => parseExternalIds(provenance.externalIds).wikidataId)
         .filter((wikidataId): wikidataId is string => Boolean(wikidataId)),
       wikipediaUrls: (provenanceByEntity.get(row.id) ?? [])
         .map((provenance) => parseExternalIds(provenance.externalIds).wikipediaUrl)
         .filter((wikipediaUrl): wikipediaUrl is string => Boolean(wikipediaUrl)),
-      manuallyCurated: (provenanceByEntity.get(row.id) ?? []).some((provenance) => provenance.manuallyCurated),
-      providerManaged: (provenanceByEntity.get(row.id) ?? []).some((provenance) => !provenance.manuallyCurated),
+      manuallyCurated: (provenanceByEntity.get(row.id) ?? []).some(
+        (provenance) => provenance.manuallyCurated
+      ),
+      providerManaged: (provenanceByEntity.get(row.id) ?? []).some(
+        (provenance) => !provenance.manuallyCurated
+      ),
       importConfidence: Math.max(
         0,
-        ...(provenanceByEntity.get(row.id) ?? []).map((provenance) => provenance.importConfidence ?? 0)
+        ...(provenanceByEntity.get(row.id) ?? []).map(
+          (provenance) => provenance.importConfidence ?? 0
+        )
       ),
     }))
   }
 
   private async enrichCandidate(
-    candidate: NormalizedDestinationCandidate
+    candidate: NormalizedDestinationCandidate,
+    area: DestinationImportArea
   ): Promise<{ candidate: NormalizedDestinationCandidate; reasons: ImportValidationReason[] }> {
     const reasons: ImportValidationReason[] = []
     let metadata: WikidataEntityMetadata | null = null
@@ -440,12 +702,16 @@ export class DestinationImportPipelineService {
           reasons.push('ENRICHMENT_COORDINATE_MISMATCH')
           metadata = null
         }
+      } else {
+        metadata = await this.findConservativeWikidataMatch(candidate, area)
       }
 
       const imageFileName = metadata?.imageFileName
       const commonsCategory = candidate.commonsCategory ?? metadata?.commonsCategory
-      if (imageFileName) image = await this.commonsProvider.fetchLicensedImageByFileName(imageFileName)
-      else if (commonsCategory) image = await this.commonsProvider.fetchFirstLicensedCategoryImage(commonsCategory)
+      if (imageFileName)
+        image = await this.commonsProvider.fetchLicensedImageByFileName(imageFileName)
+      else if (commonsCategory)
+        image = await this.commonsProvider.fetchFirstLicensedCategoryImage(commonsCategory)
       if ((imageFileName || commonsCategory) && !image) reasons.push('IMAGE_LICENSE_UNSUPPORTED')
     } catch {
       reasons.push('PROVIDER_FAILURE')
@@ -455,6 +721,31 @@ export class DestinationImportPipelineService {
       candidate: mergeEnrichment(candidate, metadata, image),
       reasons,
     }
+  }
+
+  private async findConservativeWikidataMatch(
+    candidate: NormalizedDestinationCandidate,
+    area: DestinationImportArea
+  ): Promise<WikidataEntityMetadata | null> {
+    if (!this.wikidataProvider.searchEntities) return null
+
+    const seenWikidataIds = new Set<string>()
+    for (const query of candidateSearchQueries(candidate)) {
+      const searchResults = await this.wikidataProvider.searchEntities(query, 5)
+      for (const searchResult of searchResults) {
+        if (seenWikidataIds.has(searchResult.wikidataId)) continue
+        seenWikidataIds.add(searchResult.wikidataId)
+
+        const metadata = await this.wikidataProvider.fetchEntityMetadata(searchResult.wikidataId)
+        if (!metadata) continue
+        if (!wikidataNameMatchesCandidate(candidate, searchResult, metadata)) continue
+        if (!wikidataCoordinateMatchesCandidate(candidate, area, metadata)) continue
+        if (!wikidataHasEntityConfidence(metadata)) continue
+        return metadata
+      }
+    }
+
+    return null
   }
 
   private async resolveOrCreateCity(area: DestinationImportArea) {
@@ -486,15 +777,20 @@ export class DestinationImportPipelineService {
     })
   }
 
-  private async connectTags(tx: Prisma.TransactionClient, candidate: NormalizedDestinationCandidate) {
-    const tagNames = [...new Set([candidate.category, ...candidate.subcategories].filter(Boolean))].slice(0, 20)
+  private async connectTags(
+    tx: Prisma.TransactionClient,
+    candidate: NormalizedDestinationCandidate
+  ) {
+    const tagNames = [
+      ...new Set([candidate.category, ...candidate.subcategories].filter(Boolean)),
+    ].slice(0, 20)
     const tags = []
     for (const tagName of tagNames) {
       const slug = slugify(tagName).slice(0, 120)
       if (!slug) continue
       const tag = await tx.destinationTag.upsert({
         where: { slug },
-        update: { name: tagName.slice(0, 100) },
+        update: {},
         create: { slug, name: tagName.slice(0, 100) },
         select: { id: true },
       })
@@ -503,7 +799,10 @@ export class DestinationImportPipelineService {
     return tags
   }
 
-  private async upsertCandidate(candidate: NormalizedDestinationCandidate, area: DestinationImportArea): Promise<'inserted' | 'updated'> {
+  private async upsertCandidate(
+    candidate: NormalizedDestinationCandidate,
+    area: DestinationImportArea
+  ): Promise<'inserted' | 'updated'> {
     const city = await this.resolveOrCreateCity(area)
     const attractionSlug = stableAttractionSlug(candidate)
 
@@ -605,6 +904,7 @@ export class DestinationImportPipelineService {
         }
       }
 
+      const primaryLicense = sourceLicense(candidate)
       await tx.destinationSourceProvenance.upsert({
         where: {
           sourceProvider_sourceRecordId: {
@@ -616,9 +916,11 @@ export class DestinationImportPipelineService {
           entityType: DestinationFactEntityType.ATTRACTION,
           entityId: attraction.id,
           sourceUrl: candidate.sourceUrl,
-          sourceLicenseName: candidate.contentLicense,
-          sourceLicenseUrl: 'https://opendatacommons.org/licenses/odbl/1-0/',
-          attribution: candidate.contentAttribution ?? attributionForSource(candidate.sourceId),
+          sourceLicenseName: primaryLicense.name,
+          sourceLicenseUrl: primaryLicense.url,
+          attribution:
+            candidate.contentAttribution ??
+            sourceAttribution(candidate.sourceId, candidate.sourceId),
           externalIds: {
             wikidataId: candidate.wikidataId,
             wikipediaUrl: candidate.wikipediaUrl,
@@ -630,6 +932,7 @@ export class DestinationImportPipelineService {
           sourceContentHash: sourceContentHash(candidate.rawSourcePayload),
           importConfidence: candidateImportConfidence(candidate),
           duplicateStatus: 'new',
+          manuallyCurated: isCuratedCandidate(candidate),
           lastSourceSyncAt: new Date(),
         },
         create: {
@@ -638,9 +941,11 @@ export class DestinationImportPipelineService {
           sourceProvider: candidate.sourceId,
           sourceRecordId: candidate.sourceRecordId,
           sourceUrl: candidate.sourceUrl,
-          sourceLicenseName: candidate.contentLicense,
-          sourceLicenseUrl: 'https://opendatacommons.org/licenses/odbl/1-0/',
-          attribution: candidate.contentAttribution ?? attributionForSource(candidate.sourceId),
+          sourceLicenseName: primaryLicense.name,
+          sourceLicenseUrl: primaryLicense.url,
+          attribution:
+            candidate.contentAttribution ??
+            sourceAttribution(candidate.sourceId, candidate.sourceId),
           externalIds: {
             wikidataId: candidate.wikidataId,
             wikipediaUrl: candidate.wikipediaUrl,
@@ -652,9 +957,60 @@ export class DestinationImportPipelineService {
           sourceContentHash: sourceContentHash(candidate.rawSourcePayload),
           importConfidence: candidateImportConfidence(candidate),
           duplicateStatus: 'new',
+          manuallyCurated: isCuratedCandidate(candidate),
           lastSourceSyncAt: new Date(),
         },
       })
+
+      for (const reference of curatedSourceReferences(candidate)) {
+        if (
+          reference.sourceProvider === candidate.sourceId &&
+          reference.sourceRecordId === candidate.sourceRecordId
+        ) {
+          continue
+        }
+        const definition = getDestinationSourceDefinition(reference.sourceProvider)
+        await tx.destinationSourceProvenance.upsert({
+          where: {
+            sourceProvider_sourceRecordId: {
+              sourceProvider: reference.sourceProvider,
+              sourceRecordId: reference.sourceRecordId,
+            },
+          },
+          update: {
+            entityType: DestinationFactEntityType.ATTRACTION,
+            entityId: attraction.id,
+            sourceUrl: reference.sourceUrl,
+            sourceLicenseName: definition?.licenseName ?? null,
+            sourceLicenseUrl: definition?.licenseUrl ?? null,
+            attribution: sourceAttribution(reference.sourceProvider, reference.sourceName),
+            externalIds: curatedReferenceExternalIds(candidate, reference),
+            rawPayload: reference.payload as Prisma.InputJsonValue,
+            sourceContentHash: sourceContentHash(reference.payload),
+            importConfidence: candidateImportConfidence(candidate),
+            duplicateStatus: 'curated_reference',
+            manuallyCurated: true,
+            lastSourceSyncAt: new Date(),
+          },
+          create: {
+            entityType: DestinationFactEntityType.ATTRACTION,
+            entityId: attraction.id,
+            sourceProvider: reference.sourceProvider,
+            sourceRecordId: reference.sourceRecordId,
+            sourceUrl: reference.sourceUrl,
+            sourceLicenseName: definition?.licenseName ?? null,
+            sourceLicenseUrl: definition?.licenseUrl ?? null,
+            attribution: sourceAttribution(reference.sourceProvider, reference.sourceName),
+            externalIds: curatedReferenceExternalIds(candidate, reference),
+            rawPayload: reference.payload as Prisma.InputJsonValue,
+            sourceContentHash: sourceContentHash(reference.payload),
+            importConfidence: candidateImportConfidence(candidate),
+            duplicateStatus: 'curated_reference',
+            manuallyCurated: true,
+            lastSourceSyncAt: new Date(),
+          },
+        })
+      }
 
       return existing ? 'updated' : 'inserted'
     })
@@ -691,12 +1047,24 @@ export class DestinationImportPipelineService {
   }
 
   async run(options: DestinationImportPipelineOptions): Promise<DestinationImportPipelineReport> {
-    if (options.commit && options.dryRun) throw new Error('Pass either dry-run or commit mode, not both.')
+    if (options.commit && options.dryRun)
+      throw new Error('Pass either dry-run or commit mode, not both.')
     const startedAt = new Date()
-    const stages = ['discover', 'normalize', 'validate', 'deduplicate', 'enrich', 'score', 'stage', 'report'] as const
+    const stages = [
+      'discover',
+      'normalize',
+      'validate',
+      'deduplicate',
+      'enrich',
+      'score',
+      'stage',
+      'report',
+    ] as const
     const existingDestinations = await this.existingAttractions(options.area)
     const existingByLabel: Map<string, ExistingDestinationForDeduplication> = new Map(
-      existingDestinations.map((existing) => [`${existing.entityType}:${existing.entityId}`, existing] as const)
+      existingDestinations.map(
+        (existing) => [`${existing.entityType}:${existing.entityId}`, existing] as const
+      )
     )
     const rawCandidates = await this.osmProvider.discover({
       area: options.area,
@@ -705,7 +1073,10 @@ export class DestinationImportPipelineService {
     })
 
     let enrichmentAttempts = 0
-    const enrichedCandidates: Array<{ candidate: NormalizedDestinationCandidate; reasons: ImportValidationReason[] }> = []
+    const enrichedCandidates: Array<{
+      candidate: NormalizedDestinationCandidate
+      reasons: ImportValidationReason[]
+    }> = []
     for (const candidate of rawCandidates) {
       if (
         options.enrich &&
@@ -713,7 +1084,7 @@ export class DestinationImportPipelineService {
         this.httpClient.getRequestCount() < options.maxRequests
       ) {
         enrichmentAttempts += 1
-        enrichedCandidates.push(await this.enrichCandidate(candidate))
+        enrichedCandidates.push(await this.enrichCandidate(candidate, options.area))
       } else {
         enrichedCandidates.push({ candidate, reasons: [] })
       }
@@ -723,9 +1094,14 @@ export class DestinationImportPipelineService {
     const decisions: DestinationImportCandidateDecision[] = []
     for (const enriched of enrichedCandidates) {
       const validation = validateImportCandidate(enriched.candidate, options.area)
-      const duplicate = evaluateDuplicateCandidate(enriched.candidate, previous, existingDestinations)
+      const duplicate = evaluateDuplicateCandidate(
+        enriched.candidate,
+        previous,
+        existingDestinations
+      )
       const validationReasons = [...new Set([...validation.reasons, ...enriched.reasons])]
-      if (duplicate.decision === 'exact_duplicate') validationReasons.push('DUPLICATE_SOURCE_RECORD')
+      if (duplicate.decision === 'exact_duplicate')
+        validationReasons.push('DUPLICATE_SOURCE_RECORD')
       if (duplicate.decision === 'probable_duplicate') validationReasons.push('PROBABLE_DUPLICATE')
       if (duplicate.decision === 'possible_duplicate') validationReasons.push('POSSIBLE_DUPLICATE')
       if (duplicate.decision === 'conflict') validationReasons.push('CONFLICTING_LOCALITY')
@@ -867,21 +1243,37 @@ export class DestinationImportPipelineService {
     const existingExactMatches = selectedDecisions.filter((decision) => {
       return decision.duplicateDecision === 'exact_duplicate' && hasExistingDatabaseMatch(decision)
     })
-    const existingNoChange = existingExactMatches.filter((decision) => !hasProposedChanges(decision))
+    const existingNoChange = existingExactMatches.filter(
+      (decision) => !hasProposedChanges(decision)
+    )
     const safeUpdates = selectedDecisions.filter((decision) => decision.proposedAction === 'update')
     for (const decision of rejectedNew) {
-      for (const reason of decision.importReadiness.reasons) increment(rejectionReasonDistribution, reason)
+      for (const reason of decision.importReadiness.reasons)
+        increment(rejectionReasonDistribution, reason)
     }
     for (const decision of manualReview) {
-      for (const reason of decision.importReadiness.reasons) increment(reviewReasonDistribution, reason)
+      for (const reason of decision.importReadiness.reasons)
+        increment(reviewReasonDistribution, reason)
     }
     const totalDecisions = selectedDecisions.length
-    const hasEnglishName = selectedDecisions.filter((decision) => Boolean(decision.candidate.names.english)).length
-    const hasWikidata = selectedDecisions.filter((decision) => Boolean(decision.candidate.wikidataId)).length
-    const hasWebsite = selectedDecisions.filter((decision) => Boolean(decision.candidate.websiteUrl)).length
-    const hasImage = selectedDecisions.filter((decision) => Boolean(decision.candidate.imageUrl)).length
+    const hasEnglishName = selectedDecisions.filter((decision) =>
+      Boolean(decision.candidate.names.english)
+    ).length
+    const hasWikidata = selectedDecisions.filter((decision) =>
+      Boolean(decision.candidate.wikidataId)
+    ).length
+    const hasWebsite = selectedDecisions.filter((decision) =>
+      Boolean(decision.candidate.websiteUrl)
+    ).length
+    const hasImage = selectedDecisions.filter((decision) =>
+      Boolean(decision.candidate.imageUrl)
+    ).length
     const hasLicensedImage = selectedDecisions.filter((decision) =>
-      Boolean(decision.candidate.imageUrl && decision.candidate.imageLicense && decision.candidate.imageAttribution)
+      Boolean(
+        decision.candidate.imageUrl &&
+          decision.candidate.imageLicense &&
+          decision.candidate.imageAttribution
+      )
     ).length
     const summary = {
       discovered: rawCandidates.length,
@@ -892,11 +1284,14 @@ export class DestinationImportPipelineService {
       existingExactMatches: existingExactMatches.length,
       existingNoChange: existingNoChange.length,
       safeUpdates: safeUpdates.length,
-      probableDuplicates: selectedDecisions.filter((decision) => decision.duplicateDecision === 'probable_duplicate')
+      probableDuplicates: selectedDecisions.filter(
+        (decision) => decision.duplicateDecision === 'probable_duplicate'
+      ).length,
+      possibleDuplicates: selectedDecisions.filter(
+        (decision) => decision.duplicateDecision === 'possible_duplicate'
+      ).length,
+      conflicts: selectedDecisions.filter((decision) => decision.duplicateDecision === 'conflict')
         .length,
-      possibleDuplicates: selectedDecisions.filter((decision) => decision.duplicateDecision === 'possible_duplicate')
-        .length,
-      conflicts: selectedDecisions.filter((decision) => decision.duplicateDecision === 'conflict').length,
       inserted: insertedCount,
       updated: updatedCount,
       skipped: skippedCount,
@@ -926,14 +1321,22 @@ export class DestinationImportPipelineService {
       rejectionReasonDistribution,
       reviewReasonDistribution,
       duplicateDecisionDistribution,
-      localNameOnlyCount: selectedDecisions.filter((decision) => !decision.candidate.names.english).length,
+      localNameOnlyCount: selectedDecisions.filter((decision) => !decision.candidate.names.english)
+        .length,
       englishNameCoverage: coverage(hasEnglishName, totalDecisions),
       wikidataCoverage: coverage(hasWikidata, totalDecisions),
       websiteCoverage: coverage(hasWebsite, totalDecisions),
       imageCoverage: coverage(hasImage, totalDecisions),
       licensedImageCoverage: coverage(hasLicensedImage, totalDecisions),
       outsideBoundaryCandidates: selectedDecisions
-        .filter((decision) => !isCoordinateInsideArea(options.area, decision.candidate.latitude, decision.candidate.longitude))
+        .filter(
+          (decision) =>
+            !isCoordinateInsideArea(
+              options.area,
+              decision.candidate.latitude,
+              decision.candidate.longitude
+            )
+        )
         .slice(0, 20)
         .map((decision) => ({
           sourceRecordId: decision.candidate.sourceRecordId,
@@ -979,7 +1382,10 @@ export class DestinationImportPipelineService {
         })),
       imageLicenseFailures: selectedDecisions
         .filter((decision) =>
-          decision.validationReasons.some((reason) => reason === 'IMAGE_LICENSE_UNSUPPORTED' || reason === 'IMAGE_ATTRIBUTION_INCOMPLETE')
+          decision.validationReasons.some(
+            (reason) =>
+              reason === 'IMAGE_LICENSE_UNSUPPORTED' || reason === 'IMAGE_ATTRIBUTION_INCOMPLETE'
+          )
         )
         .slice(0, 10)
         .map((decision) => ({

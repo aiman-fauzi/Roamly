@@ -53,7 +53,8 @@ const SOURCE_DEFINITIONS: DestinationSourceDefinition[] = [
     robotsPolicyCheckedAt: REVIEWED_AT,
     termsCheckedAt: REVIEWED_AT,
     rateLimitPerSecond: 0.2,
-    notes: 'Use bounded Overpass API requests, preserve OSM attribution, and avoid bulk unrestricted querying.',
+    notes:
+      'Use bounded Overpass API requests, preserve OSM attribution, and avoid bulk unrestricted querying.',
   },
   {
     id: 'wikidata',
@@ -70,7 +71,8 @@ const SOURCE_DEFINITIONS: DestinationSourceDefinition[] = [
     robotsPolicyCheckedAt: REVIEWED_AT,
     termsCheckedAt: REVIEWED_AT,
     rateLimitPerSecond: 0.5,
-    notes: 'Use only stable entity IDs supplied by trusted upstream records; do not search-match ambiguous attractions automatically.',
+    notes:
+      'Prefer stable entity IDs supplied by trusted upstream records; allow search enrichment only with exact name/alias and coordinate agreement.',
   },
   {
     id: 'wikimedia-commons',
@@ -87,7 +89,8 @@ const SOURCE_DEFINITIONS: DestinationSourceDefinition[] = [
     robotsPolicyCheckedAt: REVIEWED_AT,
     termsCheckedAt: REVIEWED_AT,
     rateLimitPerSecond: 0.5,
-    notes: 'Accept only files whose API metadata reports a free/reusable licence and complete attribution fields.',
+    notes:
+      'Accept only files whose API metadata reports a free/reusable licence and complete attribution fields.',
   },
   {
     id: 'wikivoyage',
@@ -104,7 +107,8 @@ const SOURCE_DEFINITIONS: DestinationSourceDefinition[] = [
     robotsPolicyCheckedAt: REVIEWED_AT,
     termsCheckedAt: REVIEWED_AT,
     rateLimitPerSecond: 0.5,
-    notes: 'Use MediaWiki API only; do not import prose unless attribution and CC BY-SA display requirements are implemented.',
+    notes:
+      'Use MediaWiki API only; do not import prose unless attribution and CC BY-SA display requirements are implemented.',
   },
   {
     id: 'government-tourism-open-data',
@@ -122,6 +126,24 @@ const SOURCE_DEFINITIONS: DestinationSourceDefinition[] = [
     termsCheckedAt: null,
     rateLimitPerSecond: 0.2,
     notes: 'Enable only after a specific dataset/API has been reviewed and registered.',
+  },
+  {
+    id: 'roamly-curated',
+    name: 'Roamly Curated Destination Facts',
+    baseUrl: 'https://roamly-lemon.vercel.app',
+    accessMethod: 'dataset',
+    enabled: true,
+    licenseName: null,
+    licenseUrl: null,
+    termsUrl: null,
+    attributionRequired: true,
+    commercialReuseAllowed: null,
+    derivativeUseAllowed: null,
+    robotsPolicyCheckedAt: null,
+    termsCheckedAt: REVIEWED_AT,
+    rateLimitPerSecond: 0,
+    notes:
+      'Internal reviewed facts assembled from approved structured sources and official references; inspect each record sourceReferences before production import.',
   },
   {
     id: 'official-tourism-html',
@@ -146,8 +168,14 @@ export function listDestinationSourceDefinitions(): DestinationSourceDefinition[
   return SOURCE_DEFINITIONS.map((source) => ({ ...source }))
 }
 
-export function getDestinationSourceDefinition(sourceId: string): DestinationSourceDefinition | null {
+export function getDestinationSourceDefinition(
+  sourceId: string
+): DestinationSourceDefinition | null {
   return SOURCE_DEFINITIONS.find((source) => source.id === sourceId) ?? null
+}
+
+function isInternalCuratedSource(source: DestinationSourceDefinition): boolean {
+  return source.id === 'roamly-curated'
 }
 
 export function assertDestinationSourceUsable(
@@ -162,7 +190,10 @@ export function assertDestinationSourceUsable(
     )
   }
   if (!source.enabled) {
-    throw new DestinationSourceRegistryError('SOURCE_DISABLED', `Destination source ${sourceId} is disabled.`)
+    throw new DestinationSourceRegistryError(
+      'SOURCE_DISABLED',
+      `Destination source ${sourceId} is disabled.`
+    )
   }
   if (source.accessMethod === 'html' && !options.allowHtml) {
     throw new DestinationSourceRegistryError(
@@ -170,7 +201,7 @@ export function assertDestinationSourceUsable(
       `Destination source ${sourceId} uses HTML access, which is disabled by default.`
     )
   }
-  if (!source.licenseName || !source.licenseUrl) {
+  if (!isInternalCuratedSource(source) && (!source.licenseName || !source.licenseUrl)) {
     throw new DestinationSourceRegistryError(
       'SOURCE_LICENSE_MISSING',
       `Destination source ${sourceId} is missing reusable licence metadata.`
@@ -190,5 +221,7 @@ export function attributionForSource(sourceId: string): string {
   if (sourceId === 'openstreetmap-overpass') return '© OpenStreetMap contributors'
   if (sourceId === 'wikidata') return 'Wikidata, CC0'
   if (sourceId === 'wikivoyage') return 'Wikivoyage contributors, CC BY-SA 4.0'
+  if (sourceId === 'roamly-curated')
+    return 'Roamly curated facts with field-level source references'
   return source.name
 }

@@ -38,7 +38,9 @@ function bangkok() {
   return area
 }
 
-function candidate(overrides: Partial<NormalizedDestinationCandidate> = {}): NormalizedDestinationCandidate {
+function candidate(
+  overrides: Partial<NormalizedDestinationCandidate> = {}
+): NormalizedDestinationCandidate {
   const area = bangkok()
   const name = overrides.name ?? 'Grand Palace'
   const names = overrides.names ?? {
@@ -56,14 +58,18 @@ function candidate(overrides: Partial<NormalizedDestinationCandidate> = {}): Nor
     name,
     names,
     normalizedName: overrides.normalizedName ?? normalizeCandidateName(name),
-    aliases: overrides.aliases ?? normalizeNameIdentityKeys([names.local, names.english, ...names.aliases]),
-    nameIdentityKeys: overrides.nameIdentityKeys ?? normalizeNameIdentityKeys([
-      name,
-      names.local,
-      names.english,
-      ...names.aliases,
-      ...Object.values(names.languages),
-    ]),
+    aliases:
+      overrides.aliases ??
+      normalizeNameIdentityKeys([names.local, names.english, ...names.aliases]),
+    nameIdentityKeys:
+      overrides.nameIdentityKeys ??
+      normalizeNameIdentityKeys([
+        name,
+        names.local,
+        names.english,
+        ...names.aliases,
+        ...Object.values(names.languages),
+      ]),
     countryCode: area.countryCode,
     countryName: area.countryName,
     countrySlug: area.countrySlug,
@@ -100,10 +106,20 @@ function candidate(overrides: Partial<NormalizedDestinationCandidate> = {}): Nor
 
 describe('ASEAN destination source registry and areas', () => {
   it('allows registered API/open-data sources and rejects disabled/unlicensed sources', () => {
-    expect(assertDestinationSourceUsable('openstreetmap-overpass').licenseName).toContain('Open Database')
+    expect(assertDestinationSourceUsable('openstreetmap-overpass').licenseName).toContain(
+      'Open Database'
+    )
+    expect(assertDestinationSourceUsable('roamly-curated')).toMatchObject({
+      id: 'roamly-curated',
+      licenseName: null,
+    })
     expect(getDestinationSourceDefinition('official-tourism-html')?.enabled).toBe(false)
-    expect(() => assertDestinationSourceUsable('official-tourism-html')).toThrow(DestinationSourceRegistryError)
-    expect(() => assertDestinationSourceUsable('government-tourism-open-data')).toThrow(DestinationSourceRegistryError)
+    expect(() => assertDestinationSourceUsable('official-tourism-html')).toThrow(
+      DestinationSourceRegistryError
+    )
+    expect(() => assertDestinationSourceUsable('government-tourism-open-data')).toThrow(
+      DestinationSourceRegistryError
+    )
   })
 
   it('contains all requested areas and exposes the conservative pilot set', () => {
@@ -120,6 +136,7 @@ describe('OpenStreetMap discovery and normalization', () => {
     const query = buildOpenStreetMapAttractionQuery(bangkok(), 20)
     expect(query).toContain('tourism')
     expect(query).toContain('historic')
+    expect(query).toContain('aerialway')
     expect(query).toContain('place_of_worship')
     expect(query).not.toContain('restaurant')
     expect(query).not.toContain('hotel')
@@ -166,7 +183,8 @@ describe('OpenStreetMap discovery and normalization', () => {
 
   it('preserves local primary names and stores English names separately', async () => {
     const localName = '\u0e27\u0e31\u0e14\u0e41\u0e01\u0e49\u0e27'
-    const officialName = '\u0e27\u0e31\u0e14\u0e41\u0e01\u0e49\u0e27\u0e1e\u0e34\u0e17\u0e31\u0e01\u0e29\u0e4c'
+    const officialName =
+      '\u0e27\u0e31\u0e14\u0e41\u0e01\u0e49\u0e27\u0e1e\u0e34\u0e17\u0e31\u0e01\u0e29\u0e4c'
     const payload = {
       elements: [
         {
@@ -207,12 +225,15 @@ describe('OpenStreetMap discovery and normalization', () => {
       englishNameSource: 'osm:name:en',
       sourceRecordId: 'osm:way:9',
     })
-    expect(records[0].names.aliases).toEqual(expect.arrayContaining(['Wat Kaew', 'Temple of Glass', officialName]))
+    expect(records[0].names.aliases).toEqual(
+      expect.arrayContaining(['Wat Kaew', 'Temple of Glass', officialName])
+    )
     expect(records[0].nameIdentityKeys).toEqual(expect.arrayContaining(['wat kaew', localName]))
   })
 
   it('keeps local-name-only cultural records eligible for validation', async () => {
-    const localMuseum = '\u0e1e\u0e34\u0e1e\u0e34\u0e18\u0e20\u0e31\u0e13\u0e11\u0e4c\u0e17\u0e49\u0e2d\u0e07\u0e16\u0e34\u0e48\u0e19'
+    const localMuseum =
+      '\u0e1e\u0e34\u0e1e\u0e34\u0e18\u0e20\u0e31\u0e13\u0e11\u0e4c\u0e17\u0e49\u0e2d\u0e07\u0e16\u0e34\u0e48\u0e19'
     const payload = {
       elements: [
         {
@@ -303,7 +324,11 @@ describe('import validation and deduplication', () => {
         name: 'Phanfa Leelard',
         normalizedName: 'phanfa leelard',
         category: 'landmark',
-        rawTags: { tourism: 'attraction', amenity: 'ferry_terminal', public_transport: 'stop_position' },
+        rawTags: {
+          tourism: 'attraction',
+          amenity: 'ferry_terminal',
+          public_transport: 'stop_position',
+        },
         wikidataId: null,
       }),
       bangkok()
@@ -340,8 +365,144 @@ describe('import validation and deduplication', () => {
 
   it('derives specific categories before falling back to generic tourism attractions', () => {
     expect(categoryFromOsmTags({ tourism: 'attraction', historic: 'monument' })).toBe('historic')
-    expect(categoryFromOsmTags({ tourism: 'attraction', amenity: 'place_of_worship' })).toBe('place_of_worship')
+    expect(categoryFromOsmTags({ tourism: 'attraction', amenity: 'place_of_worship' })).toBe(
+      'place_of_worship'
+    )
+    expect(categoryFromOsmTags({ aerialway: 'cable_car' })).toBe('cable_car')
+    expect(categoryFromOsmTags({ tourism: 'zoo', zoo: 'safari_park' })).toBe('safari')
+    expect(categoryFromOsmTags({ amenity: 'marketplace', name: 'Night Market' })).toBe(
+      'night_market'
+    )
     expect(categoryFromOsmTags({ tourism: 'attraction' })).toBe('landmark')
+  })
+
+  it('allows public commercial attractions while rejecting private lodging amenities', () => {
+    const themePark = validateImportCandidate(
+      candidate({
+        name: 'Riverfront Theme Park',
+        normalizedName: 'riverfront theme park',
+        category: 'theme_park',
+        subcategories: ['theme_park'],
+        rawTags: { tourism: 'theme_park', name: 'Riverfront Theme Park', access: 'yes' },
+        wikidataId: null,
+      }),
+      bangkok()
+    )
+    const safariPark = validateImportCandidate(
+      candidate({
+        name: 'Safari Park Bangkok',
+        normalizedName: 'safari park bangkok',
+        category: 'safari',
+        subcategories: ['safari'],
+        rawTags: {
+          tourism: 'zoo',
+          zoo: 'safari_park',
+          name: 'Safari Park Bangkok',
+          access: 'yes',
+        },
+        wikidataId: null,
+      }),
+      bangkok()
+    )
+    const publicCableCar = validateImportCandidate(
+      candidate({
+        name: 'Skyline Cable Car',
+        normalizedName: 'skyline cable car',
+        category: 'cable_car',
+        subcategories: ['cable_car'],
+        rawTags: { aerialway: 'cable_car', name: 'Skyline Cable Car', access: 'yes' },
+        wikidataId: null,
+      }),
+      bangkok()
+    )
+    const resortPool = validateImportCandidate(
+      candidate({
+        name: 'Sunset Resort Swimming Pool',
+        normalizedName: 'sunset resort swimming pool',
+        category: 'landmark',
+        subcategories: ['swimming_pool'],
+        rawTags: {
+          tourism: 'hotel',
+          leisure: 'swimming_pool',
+          access: 'private',
+          name: 'Sunset Resort Swimming Pool',
+        },
+        wikidataId: null,
+      }),
+      bangkok()
+    )
+    const hotelRestaurant = validateImportCandidate(
+      candidate({
+        name: 'Ocean Resort Restaurant',
+        normalizedName: 'ocean resort restaurant',
+        category: 'landmark',
+        subcategories: ['restaurant'],
+        rawTags: { tourism: 'hotel', amenity: 'restaurant', name: 'Ocean Resort Restaurant' },
+        wikidataId: null,
+      }),
+      bangkok()
+    )
+    const resortOwnedAttraction = validateImportCandidate(
+      candidate({
+        name: 'Resort Nature Park',
+        normalizedName: 'resort nature park',
+        category: 'theme_park',
+        subcategories: ['theme_park'],
+        rawTags: {
+          tourism: 'theme_park',
+          operator: 'Example Resort Group',
+          access: 'yes',
+          name: 'Resort Nature Park',
+        },
+        websiteUrl: 'https://example.com/nature-park',
+        wikidataId: null,
+      }),
+      bangkok()
+    )
+
+    expect(themePark.reasons).not.toContain('PRIVATE_LODGING_AMENITY')
+    expect(safariPark.reasons).not.toContain('PRIVATE_LODGING_AMENITY')
+    expect(publicCableCar.reasons).not.toContain('TRANSPORT_ONLY')
+    expect(resortPool.status).toBe('rejected')
+    expect(resortPool.reasons).toContain('PRIVATE_LODGING_AMENITY')
+    expect(hotelRestaurant.status).toBe('rejected')
+    expect(hotelRestaurant.reasons).toContain('PRIVATE_LODGING_AMENITY')
+    expect(resortOwnedAttraction.status).toBe('accepted')
+    expect(resortOwnedAttraction.reasons).not.toContain('PRIVATE_LODGING_AMENITY')
+  })
+
+  it('requires visitor access evidence for bare natural features', () => {
+    const barePeak = validateImportCandidate(
+      candidate({
+        name: 'Hill 123',
+        normalizedName: 'hill 123',
+        category: 'peak',
+        subcategories: ['peak'],
+        rawTags: { natural: 'peak', name: 'Hill 123' },
+        wikidataId: null,
+      }),
+      bangkok()
+    )
+    const documentedWaterfall = validateImportCandidate(
+      candidate({
+        name: 'Public Waterfall Trail',
+        normalizedName: 'public waterfall trail',
+        category: 'waterfall',
+        subcategories: ['waterfall'],
+        rawTags: {
+          natural: 'waterfall',
+          tourism: 'attraction',
+          access: 'yes',
+          name: 'Public Waterfall Trail',
+        },
+        wikidataId: null,
+      }),
+      bangkok()
+    )
+
+    expect(barePeak.status).toBe('review')
+    expect(barePeak.reasons).toContain('VISITOR_ACCESS_EVIDENCE_MISSING')
+    expect(documentedWaterfall.reasons).not.toContain('VISITOR_ACCESS_EVIDENCE_MISSING')
   })
 
   it('allows historic transport landmarks and rejects subordinate transport entrances', () => {
@@ -350,7 +511,12 @@ describe('import validation and deduplication', () => {
         name: 'Old Central Station',
         normalizedName: 'old central station',
         category: 'historic',
-        rawTags: { railway: 'station', historic: 'railway_station', tourism: 'attraction', name: 'Old Central Station' },
+        rawTags: {
+          railway: 'station',
+          historic: 'railway_station',
+          tourism: 'attraction',
+          name: 'Old Central Station',
+        },
         wikidataId: null,
       }),
       bangkok()
@@ -410,7 +576,12 @@ describe('import validation and deduplication', () => {
     ).toMatchObject({ decision: 'probable_duplicate' })
     expect(
       evaluateDuplicateCandidate(
-        candidate({ sourceRecordId: 'osm:node:4', latitude: 13.1, longitude: 100.9, wikidataId: null }),
+        candidate({
+          sourceRecordId: 'osm:node:4',
+          latitude: 13.1,
+          longitude: 100.9,
+          wikidataId: null,
+        }),
         [base],
         []
       )
@@ -419,12 +590,19 @@ describe('import validation and deduplication', () => {
 
   it('does not treat different local-script names as duplicates when Latin-normalized names are empty', () => {
     const marketName = '\u0e15\u0e25\u0e32\u0e14\u0e17\u0e48\u0e32\u0e17\u0e23\u0e32\u0e22'
-    const aquariumName = '\u0e1e\u0e34\u0e1e\u0e34\u0e18\u0e20\u0e31\u0e13\u0e11\u0e4c\u0e2a\u0e31\u0e15\u0e27\u0e4c\u0e19\u0e49\u0e33\u0e1a\u0e32\u0e07\u0e40\u0e02\u0e19'
+    const aquariumName =
+      '\u0e1e\u0e34\u0e1e\u0e34\u0e18\u0e20\u0e31\u0e13\u0e11\u0e4c\u0e2a\u0e31\u0e15\u0e27\u0e4c\u0e19\u0e49\u0e33\u0e1a\u0e32\u0e07\u0e40\u0e02\u0e19'
     expect(
       evaluateDuplicateCandidate(
         candidate({
           name: marketName,
-          names: { primary: marketName, local: marketName, english: null, aliases: [], languages: { th: marketName } },
+          names: {
+            primary: marketName,
+            local: marketName,
+            english: null,
+            aliases: [],
+            languages: { th: marketName },
+          },
           normalizedName: '',
           nameIdentityKeys: [marketName],
           sourceRecordId: 'osm:node:5',
@@ -434,7 +612,13 @@ describe('import validation and deduplication', () => {
         [
           candidate({
             name: aquariumName,
-            names: { primary: aquariumName, local: aquariumName, english: null, aliases: [], languages: { th: aquariumName } },
+            names: {
+              primary: aquariumName,
+              local: aquariumName,
+              english: null,
+              aliases: [],
+              languages: { th: aquariumName },
+            },
             normalizedName: '',
             nameIdentityKeys: [aquariumName],
             sourceRecordId: 'osm:node:6',
@@ -447,7 +631,8 @@ describe('import validation and deduplication', () => {
   })
 
   it('detects duplicates across local and English name variants', () => {
-    const localName = '\u0e1e\u0e23\u0e30\u0e1a\u0e23\u0e21\u0e21\u0e2b\u0e32\u0e23\u0e32\u0e0a\u0e27\u0e31\u0e07'
+    const localName =
+      '\u0e1e\u0e23\u0e30\u0e1a\u0e23\u0e21\u0e21\u0e2b\u0e32\u0e23\u0e32\u0e0a\u0e27\u0e31\u0e07'
     const localCandidate = candidate({
       name: localName,
       names: {
@@ -463,7 +648,9 @@ describe('import validation and deduplication', () => {
       wikidataId: null,
     })
 
-    expect(evaluateDuplicateCandidate(localCandidate, [candidate({ wikidataId: null })], [])).toMatchObject({
+    expect(
+      evaluateDuplicateCandidate(localCandidate, [candidate({ wikidataId: null })], [])
+    ).toMatchObject({
       decision: 'probable_duplicate',
       diagnostic: { matchedFields: ['name', 'coordinates'] },
     })
@@ -471,7 +658,11 @@ describe('import validation and deduplication', () => {
 
   it('keeps OSM node, way and relation IDs distinct while still diagnosing likely duplicates', () => {
     const node = candidate({ sourceRecordId: 'osm:node:42', sourceObjectType: 'node' })
-    const way = candidate({ sourceRecordId: 'osm:way:42', sourceObjectType: 'way', latitude: 13.7501 })
+    const way = candidate({
+      sourceRecordId: 'osm:way:42',
+      sourceObjectType: 'way',
+      latitude: 13.7501,
+    })
 
     expect(evaluateDuplicateCandidate(way, [node], [])).toMatchObject({
       decision: 'probable_duplicate',
@@ -486,7 +677,10 @@ describe('import validation and deduplication', () => {
         [candidate({ sourceRecordId: 'osm:node:20', wikidataId: 'Q1', latitude: 13.2 })],
         []
       )
-    ).toMatchObject({ decision: 'probable_duplicate', diagnostic: { matchedFields: ['wikidataId'] } })
+    ).toMatchObject({
+      decision: 'probable_duplicate',
+      diagnostic: { matchedFields: ['wikidataId'] },
+    })
 
     expect(
       evaluateDuplicateCandidate(
@@ -504,7 +698,10 @@ describe('import validation and deduplication', () => {
           },
         ]
       )
-    ).toMatchObject({ decision: 'probable_duplicate', diagnostic: { matchedFields: ['websiteUrl'] } })
+    ).toMatchObject({
+      decision: 'probable_duplicate',
+      diagnostic: { matchedFields: ['websiteUrl'] },
+    })
   })
 
   it('ignores short numeric aliases when building duplicate identity keys', () => {
@@ -540,9 +737,48 @@ describe('Wikimedia Commons licensing', () => {
       disableCache: true,
       fetcher: vi.fn().mockResolvedValue(new Response(JSON.stringify(payload), { status: 200 })),
     })
-    await expect(new WikimediaCommonsProvider(httpClient).fetchLicensedImageByFileName('Grand Palace.jpg')).resolves.toMatchObject({
+    await expect(
+      new WikimediaCommonsProvider(httpClient).fetchLicensedImageByFileName('Grand Palace.jpg')
+    ).resolves.toMatchObject({
       imageLicense: 'CC BY-SA 4.0',
       imageAuthor: 'Jane Doe',
+    })
+  })
+
+  it('uses author or credit metadata when Commons attribution is blank', async () => {
+    const payload = {
+      query: {
+        pages: {
+          1: {
+            title: 'File:Phu Quoc.jpg',
+            imageinfo: [
+              {
+                url: 'https://upload.wikimedia.org/phu-quoc.jpg',
+                descriptionurl: 'https://commons.wikimedia.org/wiki/File:Phu_Quoc.jpg',
+                extmetadata: {
+                  Artist: { value: '<span>Jane Doe</span>' },
+                  Attribution: { value: '' },
+                  LicenseShortName: { value: 'CC BY-SA 4.0' },
+                  LicenseUrl: { value: 'https://creativecommons.org/licenses/by-sa/4.0/' },
+                },
+              },
+            ],
+          },
+        },
+      },
+    }
+    const httpClient = new DestinationImportHttpClient({
+      disableRateLimit: true,
+      disableCache: true,
+      fetcher: vi.fn().mockResolvedValue(new Response(JSON.stringify(payload), { status: 200 })),
+    })
+
+    await expect(
+      new WikimediaCommonsProvider(httpClient).fetchLicensedImageByFileName('Phu Quoc.jpg')
+    ).resolves.toMatchObject({
+      imageLicense: 'CC BY-SA 4.0',
+      imageAuthor: 'Jane Doe',
+      imageAttribution: 'Jane Doe',
     })
   })
 
@@ -572,7 +808,9 @@ describe('Wikimedia Commons licensing', () => {
       disableCache: true,
       fetcher: vi.fn().mockResolvedValue(new Response(JSON.stringify(payload), { status: 200 })),
     })
-    await expect(new WikimediaCommonsProvider(httpClient).fetchLicensedImageByFileName('Unknown.jpg')).resolves.toBeNull()
+    await expect(
+      new WikimediaCommonsProvider(httpClient).fetchLicensedImageByFileName('Unknown.jpg')
+    ).resolves.toBeNull()
   })
 })
 
@@ -580,7 +818,9 @@ describe('destination import HTTP client', () => {
   it('retries rate-limited provider responses using Retry-After', async () => {
     const fetcher = vi
       .fn()
-      .mockResolvedValueOnce(new Response('slow down', { status: 429, headers: { 'Retry-After': '0' } }))
+      .mockResolvedValueOnce(
+        new Response('slow down', { status: 429, headers: { 'Retry-After': '0' } })
+      )
       .mockResolvedValueOnce(new Response('{"ok":true}', { status: 200 }))
     const client = new DestinationImportHttpClient({
       fetcher,
@@ -590,7 +830,9 @@ describe('destination import HTTP client', () => {
       baseDelayMs: 1,
     })
 
-    await expect(client.get('wikidata', 'https://www.wikidata.org/wiki/Special:EntityData/Q1.json')).resolves.toMatchObject({
+    await expect(
+      client.get('wikidata', 'https://www.wikidata.org/wiki/Special:EntityData/Q1.json')
+    ).resolves.toMatchObject({
       text: '{"ok":true}',
       fromCache: false,
     })
@@ -624,7 +866,15 @@ describe('manual field protection', () => {
 
     expect(plan.changedFields).toHaveLength(0)
     expect(plan.protectedFields.map((field) => field.field)).toEqual(
-      expect.arrayContaining(['name', 'description', 'address', 'latitude', 'longitude', 'websiteUrl', 'phone'])
+      expect.arrayContaining([
+        'name',
+        'description',
+        'address',
+        'latitude',
+        'longitude',
+        'websiteUrl',
+        'phone',
+      ])
     )
   })
 
@@ -658,7 +908,14 @@ describe('manual field protection', () => {
     )
 
     expect(plan.changedFields.map((field) => field.field)).toEqual(
-      expect.arrayContaining(['name', 'description', 'address', 'latitude', 'longitude', 'websiteUrl'])
+      expect.arrayContaining([
+        'name',
+        'description',
+        'address',
+        'latitude',
+        'longitude',
+        'websiteUrl',
+      ])
     )
     expect(plan.protectedFields).toHaveLength(0)
   })
@@ -673,15 +930,23 @@ describe('manual field protection', () => {
       websiteUrl: null,
       phone: null,
     }
-    const nullImport = planAttractionImportMerge(existing, candidate({ shortDescription: null }), [])
-    const repeatImport = planAttractionImportMerge(existing, candidate({ shortDescription: 'Existing description' }), [
-      {
-        sourceProvider: 'openstreetmap-overpass',
-        sourceRecordId: 'osm:node:1',
-        importConfidence: 95,
-        manuallyCurated: false,
-      },
-    ])
+    const nullImport = planAttractionImportMerge(
+      existing,
+      candidate({ shortDescription: null }),
+      []
+    )
+    const repeatImport = planAttractionImportMerge(
+      existing,
+      candidate({ shortDescription: 'Existing description' }),
+      [
+        {
+          sourceProvider: 'openstreetmap-overpass',
+          sourceRecordId: 'osm:node:1',
+          importConfidence: 95,
+          manuallyCurated: false,
+        },
+      ]
+    )
 
     expect(nullImport.changedFields.map((field) => field.field)).not.toContain('description')
     expect(nullImport.protectedFields.map((field) => field.field)).not.toContain('description')
@@ -767,6 +1032,26 @@ describe('manual field protection', () => {
 })
 
 describe('pipeline dry-run safety and reporting', () => {
+  it('does not rewrite shared destination tags while connecting an import candidate', async () => {
+    const upsert = vi.fn().mockResolvedValue({ id: 'tag-1' })
+    const service = new DestinationImportPipelineService({ db: {} as never })
+    const connectTags = service as unknown as {
+      connectTags: (
+        tx: { destinationTag: { upsert: typeof upsert } },
+        value: NormalizedDestinationCandidate
+      ) => Promise<Array<{ id: string }>>
+    }
+
+    await connectTags.connectTags({ destinationTag: { upsert } }, candidate())
+
+    expect(upsert).toHaveBeenCalled()
+    expect(upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        update: {},
+      })
+    )
+  })
+
   it('produces a dry-run report without creating jobs or destination rows', async () => {
     const db = {
       attraction: { findMany: vi.fn().mockResolvedValue([]) },
@@ -926,6 +1211,59 @@ describe('pipeline dry-run safety and reporting', () => {
     expect(report.decisions[0].candidate.names.english).toBe('Grand Palace')
     expect(report.decisions[0].candidate.englishNameSource).toBe('osm:name:en')
     expect(report.decisions[0].qualityScores.identityConfidence).toBeGreaterThan(0)
+  })
+
+  it('conservatively discovers missing Wikidata IDs by exact name and coordinate agreement', async () => {
+    const db = {
+      attraction: { findMany: vi.fn().mockResolvedValue([]) },
+    }
+    const service = new DestinationImportPipelineService({
+      db: db as never,
+      osmProvider: { discover: vi.fn().mockResolvedValue([candidate({ wikidataId: null })]) },
+      wikidataProvider: {
+        searchEntities: vi.fn().mockResolvedValue([
+          {
+            wikidataId: 'Q2',
+            label: 'Grand Palace',
+            description: 'historic complex in Bangkok',
+            aliases: ['The Grand Palace'],
+          },
+        ]),
+        fetchEntityMetadata: vi.fn().mockResolvedValue({
+          wikidataId: 'Q2',
+          aliases: ['the grand palace'],
+          wikipediaUrl: 'https://en.wikipedia.org/wiki/Grand_Palace',
+          commonsCategory: null,
+          imageFileName: null,
+          officialWebsite: null,
+          englishLabel: 'Grand Palace',
+          englishWikipediaTitle: 'Grand Palace',
+          coordinate: { latitude: 13.75, longitude: 100.4913 },
+        }),
+      },
+      commonsProvider: {
+        fetchLicensedImageByFileName: vi.fn(),
+        fetchFirstLicensedCategoryImage: vi.fn(),
+      },
+      httpClient: new DestinationImportHttpClient({ disableRateLimit: true, fetcher: vi.fn() }),
+    })
+
+    const report = await service.run({
+      area: bangkok(),
+      provider: 'osm',
+      limit: 10,
+      dryRun: true,
+      commit: false,
+      enrich: true,
+      maxEnrichmentRecords: 1,
+      maxRequests: 4,
+    })
+
+    expect(report.decisions[0].candidate.wikidataId).toBe('Q2')
+    expect(report.decisions[0].candidate.wikipediaUrl).toBe(
+      'https://en.wikipedia.org/wiki/Grand_Palace'
+    )
+    expect(report.decisions[0].candidate.aliases).toContain('the grand palace')
   })
 
   it('fills a missing English name from a verified Wikidata English label without replacing the local primary name', async () => {

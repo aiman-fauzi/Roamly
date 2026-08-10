@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import { MockFlightOfferProvider, MockHotelOfferProvider } from '@/services/travel/offers/mockProviders'
-import { buildOfferSearchFingerprint, InMemoryOfferCache } from '@/services/travel/offers/offerCache'
+import {
+  MockFlightOfferProvider,
+  MockHotelOfferProvider,
+} from '@/services/travel/offers/mockProviders'
+import {
+  buildOfferSearchFingerprint,
+  InMemoryOfferCache,
+} from '@/services/travel/offers/offerCache'
 import { rankFlightOffers, rankHotelOffers } from '@/services/travel/offers/selection'
 import { TravelOfferService } from '@/services/travel/offers/travelOfferService'
 import type { FlightSearchRequest, HotelSearchRequest } from '@/services/travel/offers/types'
@@ -20,6 +26,7 @@ const flightRequest: FlightSearchRequest = {
 
 const hotelRequest: HotelSearchRequest = {
   cityId: '11111111-1111-4111-8111-111111111111',
+  destinationSlug: 'phu-quoc',
   checkInDate: '2026-09-01',
   checkOutDate: '2026-09-05',
   adults: 2,
@@ -70,16 +77,22 @@ describe('travel offer providers and cache', () => {
   it('supports deterministic no-results, rate-limit, and temporary-failure modes', async () => {
     const provider = new MockFlightOfferProvider()
 
-    await expect(provider.searchFlights({ ...flightRequest, simulationMode: 'EMPTY' })).resolves.toMatchObject({
+    await expect(
+      provider.searchFlights({ ...flightRequest, simulationMode: 'EMPTY' })
+    ).resolves.toMatchObject({
       status: 'NO_RESULTS',
       offers: [],
     })
-    await expect(provider.searchFlights({ ...flightRequest, simulationMode: 'RATE_LIMITED' })).resolves.toMatchObject({
+    await expect(
+      provider.searchFlights({ ...flightRequest, simulationMode: 'RATE_LIMITED' })
+    ).resolves.toMatchObject({
       status: 'RATE_LIMITED',
       offers: [],
       warning: 'Mock provider simulated rate limiting.',
     })
-    await expect(provider.searchFlights({ ...flightRequest, simulationMode: 'TEMPORARY_FAILURE' })).resolves.toMatchObject({
+    await expect(
+      provider.searchFlights({ ...flightRequest, simulationMode: 'TEMPORARY_FAILURE' })
+    ).resolves.toMatchObject({
       status: 'TEMPORARY_FAILURE',
       offers: [],
       warning: 'Mock provider simulated a temporary failure.',
@@ -108,11 +121,10 @@ describe('travel offer providers and cache', () => {
     let loads = 0
     let current = new Date('2026-08-05T00:00:00.000Z')
 
-    const first = await cache.getOrSet(
-      'key',
-      async () => ({ value: ++loads }),
-      { ttlSeconds: 10, now: current }
-    )
+    const first = await cache.getOrSet('key', async () => ({ value: ++loads }), {
+      ttlSeconds: 10,
+      now: current,
+    })
     const hit = await cache.getOrSet('key', async () => ({ value: ++loads }), {
       ttlSeconds: 10,
       now: current,
@@ -166,7 +178,9 @@ describe('travel offer providers and cache', () => {
     const hotels = await new MockHotelOfferProvider().searchHotels(hotelRequest)
 
     const rankedFlights = rankFlightOffers(flights.offers, 'CHEAPEST')
-    const cheapestAmount = Math.min(...flights.offers.map((offer) => Number(offer.totalPrice.amount)))
+    const cheapestAmount = Math.min(
+      ...flights.offers.map((offer) => Number(offer.totalPrice.amount))
+    )
     expect(Number(rankedFlights[0].totalPrice.amount)).toBe(cheapestAmount)
     expect(rankedFlights[0].rankReasons).toContain('cheapest')
     expect(

@@ -66,6 +66,7 @@ function hotelFingerprint(provider: string, request: HotelSearchRequest): string
     kind: 'hotel',
     provider,
     cityId: request.cityId,
+    destinationSlug: request.destinationSlug,
     checkInDate: request.checkInDate,
     checkOutDate: request.checkOutDate,
     adults: request.adults,

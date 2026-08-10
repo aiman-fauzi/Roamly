@@ -64,6 +64,16 @@ DEFAULT_DAILY_LOCAL_TRANSPORT_BUDGET="30.00"
 
 Mock prices are for local development and automated tests. They are not live prices. The app does not scrape airline, OTA, or booking result pages.
 
+Deterministic golden-test coverage includes `KUL <-> PQC`, `KUL <-> BKK`, and
+`KUL <-> DMK`, with fictional morning, afternoon, and evening flight options. Mock hotel
+fixtures cover Phu Quoc, Bangkok, and Kuala Lumpur. All options retain the in-app notice
+"Sample travel options - live price and availability are not connected."
+
+Kuala Lumpur can be tested as a flight destination from `BKK` or `DMK`. A local traveller
+who reaches Kuala Lumpur independently still cannot select a `self_arrival` mode because the
+current persisted travel profile requires a flight pair. Adding that mode is intentionally
+deferred until it can be modeled without weakening trusted offer regeneration.
+
 Trip-scoped API routes:
 
 ```text

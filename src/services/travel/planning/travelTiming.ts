@@ -2,10 +2,23 @@ import type { MockTripTravelSelection } from './mockTravelSelection'
 
 const IMMIGRATION_MINUTES = 45
 const BAGGAGE_MINUTES = 25
-const AIRPORT_TRANSFER_MINUTES = 45
+const DEFAULT_AIRPORT_TRANSFER_MINUTES = 45
 const CHECK_IN_BUFFER_MINUTES = 30
 const AIRPORT_CHECK_IN_MINUTES = 120
 const HOTEL_CHECKOUT_HOUR = 11
+
+const AIRPORT_TRANSFER_MINUTES: Record<string, number> = {
+  PQC: 45,
+  BKK: 60,
+  DMK: 55,
+  KUL: 50,
+}
+
+function airportTransferMinutes(airportCode: string | null | undefined): number {
+  return (
+    AIRPORT_TRANSFER_MINUTES[airportCode?.toUpperCase() ?? ''] ?? DEFAULT_AIRPORT_TRANSFER_MINUTES
+  )
+}
 
 function addMinutes(iso: string, minutes: number): Date {
   return new Date(new Date(iso).getTime() + minutes * 60_000)
@@ -50,17 +63,23 @@ export function buildTravelTimingConstraints(
   selection: MockTripTravelSelection
 ): TravelTimingConstraints {
   const arrivalAt = selection.selectedOutboundFlight?.arrivalAt ?? null
+  const arrivalTransferMinutes = airportTransferMinutes(
+    selection.selectedOutboundFlight?.destinationAirportCode ?? selection.destinationAirportCode
+  )
   const usableStart = arrivalAt
     ? addMinutes(
         arrivalAt,
-        IMMIGRATION_MINUTES + BAGGAGE_MINUTES + AIRPORT_TRANSFER_MINUTES + CHECK_IN_BUFFER_MINUTES
+        IMMIGRATION_MINUTES + BAGGAGE_MINUTES + arrivalTransferMinutes + CHECK_IN_BUFFER_MINUTES
       )
     : null
   const lateArrival = usableStart ? usableStart.getUTCHours() >= 17 : false
   const afternoonArrival = usableStart ? usableStart.getUTCHours() >= 13 : false
   const departureAt = selection.selectedReturnFlight?.departureAt ?? null
+  const departureTransferMinutes = airportTransferMinutes(
+    selection.selectedReturnFlight?.originAirportCode ?? selection.destinationAirportCode
+  )
   const latestHotelDeparture = departureAt
-    ? addMinutes(departureAt, -(AIRPORT_TRANSFER_MINUTES + AIRPORT_CHECK_IN_MINUTES))
+    ? addMinutes(departureAt, -(departureTransferMinutes + AIRPORT_CHECK_IN_MINUTES))
     : null
   const checkout = dayAt(selection.returnDate, HOTEL_CHECKOUT_HOUR)
   const earlyDeparture = latestHotelDeparture ? latestHotelDeparture <= checkout : false
@@ -79,7 +98,7 @@ export function buildTravelTimingConstraints(
       assumptions: [
         `${IMMIGRATION_MINUTES} minutes immigration buffer`,
         `${BAGGAGE_MINUTES} minutes baggage buffer`,
-        `${AIRPORT_TRANSFER_MINUTES} minutes estimated airport transfer`,
+        `${arrivalTransferMinutes} minutes modeled airport transfer estimate`,
         'Hotel check-in or baggage-drop buffer included',
       ],
     },
@@ -94,7 +113,7 @@ export function buildTravelTimingConstraints(
           ? 'nearby_morning_activity'
           : 'normal_morning',
       assumptions: [
-        `${AIRPORT_TRANSFER_MINUTES} minutes estimated airport transfer`,
+        `${departureTransferMinutes} minutes modeled airport transfer estimate`,
         `${AIRPORT_CHECK_IN_MINUTES} minutes airport check-in buffer`,
         `Hotel checkout assumed at ${String(HOTEL_CHECKOUT_HOUR).padStart(2, '0')}:00`,
       ],

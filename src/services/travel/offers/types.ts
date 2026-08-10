@@ -5,7 +5,7 @@ import type {
   MockAvailabilityStatus,
   MockTravelDataStatus,
 } from '@/services/travel/flights/types'
-import type { HotelOption, PhuQuocHotelArea } from '@/services/travel/hotels/types'
+import type { HotelOption, MockHotelArea } from '@/services/travel/hotels/types'
 
 export type TravelOfferResultStatus =
   | 'SUCCESS'
@@ -91,6 +91,7 @@ export interface FlightOffer {
 
 export interface HotelSearchRequest {
   cityId: string
+  destinationSlug?: string
   checkInDate: string
   checkOutDate: string
   adults: number
@@ -126,7 +127,7 @@ export interface HotelOffer {
   availabilityStatus?: MockAvailabilityStatus
   mockHotel?: {
     hotelId: string
-    area: PhuQuocHotelArea
+    area: MockHotelArea
     nights: number
     rooms: number
     option: HotelOption

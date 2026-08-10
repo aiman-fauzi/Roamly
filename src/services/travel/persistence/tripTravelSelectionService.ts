@@ -11,6 +11,11 @@ import type { DestinationRetrievalResult } from '@/services/destinations/types'
 import { getPreferenceSet } from '@/services/preferenceService'
 import { getProfileSummary } from '@/services/profileService'
 import {
+  isSupportedMockFlightRoute,
+  mockDestinationForAirport,
+  resolveMockTravelDestination,
+} from '@/services/travel/mock/mockTravelDestinations'
+import {
   buildTravelSelectionFingerprint,
   TRAVEL_SELECTION_FINGERPRINT_VERSION,
   TRAVEL_SELECTION_PROVIDER,
@@ -166,17 +171,22 @@ function normalizedSearchInputs(input: TravelSelectionSearchInputs): TravelSelec
 }
 
 function assertSupportedScenario(destination: string, input: TravelSelectionSearchInputs) {
-  if (!destination.toLowerCase().includes('phu quoc')) {
+  const resolvedDestination = resolveMockTravelDestination(destination)
+  if (!resolvedDestination) {
     throw new TravelSelectionError(
       'TRAVEL_SELECTION_DESTINATION_UNSUPPORTED',
-      'Reviewed sample travel selections are currently supported only for Phu Quoc.',
+      'Reviewed sample travel selections are not available for this destination.',
       422
     )
   }
-  if (input.originAirportCode !== 'KUL' || input.destinationAirportCode !== 'PQC') {
+  const airportDestination = mockDestinationForAirport(input.destinationAirportCode)
+  if (
+    airportDestination?.id !== resolvedDestination.id ||
+    !isSupportedMockFlightRoute(input.originAirportCode, input.destinationAirportCode)
+  ) {
     throw new TravelSelectionError(
       'TRAVEL_SELECTION_ROUTE_UNSUPPORTED',
-      'Reviewed sample travel selections are currently supported only for KUL to PQC.',
+      'Reviewed sample travel selections are not available for this airport route.',
       422
     )
   }

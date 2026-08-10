@@ -1000,6 +1000,7 @@ export class TripTravelPlanningService {
     }
     const hotelRequest: HotelSearchRequest = {
       cityId: destinationCity.id,
+      destinationSlug: destinationCity.slug,
       checkInDate,
       checkOutDate,
       adults,

@@ -8,6 +8,7 @@ export type DestinationImportProviderId =
   | 'wikimedia-commons'
   | 'wikivoyage'
   | 'government-tourism-open-data'
+  | 'roamly-curated'
 
 export type DestinationImportStage =
   | 'discover'
@@ -28,16 +29,23 @@ export type DestinationImportCategory =
   | 'zoo'
   | 'aquarium'
   | 'theme_park'
+  | 'safari'
   | 'artwork'
   | 'historic'
   | 'heritage'
   | 'beach'
+  | 'island'
+  | 'national_park'
   | 'peak'
   | 'waterfall'
   | 'park'
   | 'nature_reserve'
   | 'place_of_worship'
   | 'market'
+  | 'night_market'
+  | 'fishing_village'
+  | 'local_experience'
+  | 'cable_car'
   | 'cultural_venue'
   | 'other'
 
@@ -58,7 +66,9 @@ export type ImportValidationReason =
   | 'GENERIC_NAME'
   | 'LOW_IDENTITY_SIGNAL'
   | 'CHAIN_OR_GENERIC_BUSINESS'
+  | 'PRIVATE_LODGING_AMENITY'
   | 'TRANSPORT_ONLY'
+  | 'VISITOR_ACCESS_EVIDENCE_MISSING'
   | 'DUPLICATE_SOURCE_RECORD'
   | 'PROBABLE_DUPLICATE'
   | 'POSSIBLE_DUPLICATE'
@@ -82,6 +92,7 @@ export type DestinationEnglishNameSource =
   | 'wikidata:en-label'
   | 'wikipedia:en-title'
   | 'official-structured-source'
+  | 'roamly-curated'
 
 export interface DestinationNames {
   primary: string
@@ -358,14 +369,31 @@ export interface DestinationImportPipelineReport {
   websiteCoverage: DestinationImportCoverage
   imageCoverage: DestinationImportCoverage
   licensedImageCoverage: DestinationImportCoverage
-  outsideBoundaryCandidates: Array<{ sourceRecordId: string; name: string; latitude: number; longitude: number }>
-  ambiguousLocalityCandidates: Array<{ sourceRecordId: string; name: string; locality: string | null }>
-  multipleStrongIdentitySignalCandidates: Array<{ sourceRecordId: string; name: string; signals: string[] }>
+  outsideBoundaryCandidates: Array<{
+    sourceRecordId: string
+    name: string
+    latitude: number
+    longitude: number
+  }>
+  ambiguousLocalityCandidates: Array<{
+    sourceRecordId: string
+    name: string
+    locality: string | null
+  }>
+  multipleStrongIdentitySignalCandidates: Array<{
+    sourceRecordId: string
+    name: string
+    signals: string[]
+  }>
   candidateSourceIds: string[]
   localityMismatches: Array<{ sourceRecordId: string; name: string; locality: string | null }>
   missingSourceIds: Array<{ name: string }>
   unsupportedCategories: Array<{ sourceRecordId: string; name: string; category: string }>
-  imageLicenseFailures: Array<{ sourceRecordId: string; name: string; reasons: ImportValidationReason[] }>
+  imageLicenseFailures: Array<{
+    sourceRecordId: string
+    name: string
+    reasons: ImportValidationReason[]
+  }>
   proposedInserts: Array<{ sourceRecordId: string; name: string; category: string; score: number }>
   proposedUpdates: Array<{
     sourceRecordId: string
