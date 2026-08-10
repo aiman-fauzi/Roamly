@@ -68,7 +68,8 @@ function coercePersistedAnswers(value: unknown): QuestionnaireAnswers {
   return {
     ...DEFAULT_QUESTIONNAIRE_ANSWERS,
     ...currentAnswers,
-    travelStyles: travelStyles.length > 0 ? travelStyles : coerceLegacyTravelStyle(legacyTravelStyle),
+    travelStyles:
+      travelStyles.length > 0 ? travelStyles : coerceLegacyTravelStyle(legacyTravelStyle),
     accommodationType: coerceStringArray(currentAnswers.accommodationType),
     foodPreferences: coerceStringArray(currentAnswers.foodPreferences),
     activityPreferences: coerceStringArray(currentAnswers.activityPreferences),
@@ -86,9 +87,15 @@ function coercePersistedState(value: unknown): PersistedQuestionnaireState | nul
   }
 }
 
-export function useQuestionnaire(tripId: string): UseQuestionnaireReturn {
+export function useQuestionnaire(
+  tripId: string,
+  initialDestination?: string
+): UseQuestionnaireReturn {
   const [currentStep, setCurrentStep] = useState(1)
-  const [answers, setAnswers] = useState<QuestionnaireAnswers>(DEFAULT_QUESTIONNAIRE_ANSWERS)
+  const [answers, setAnswers] = useState<QuestionnaireAnswers>(() => ({
+    ...DEFAULT_QUESTIONNAIRE_ANSWERS,
+    destination: initialDestination ?? DEFAULT_QUESTIONNAIRE_ANSWERS.destination,
+  }))
   const [stepErrors, setStepErrors] = useState<StepErrors>({})
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
@@ -147,11 +154,14 @@ export function useQuestionnaire(tripId: string): UseQuestionnaireReturn {
 
   const reset = useCallback(() => {
     setCurrentStep(1)
-    setAnswers(DEFAULT_QUESTIONNAIRE_ANSWERS)
+    setAnswers({
+      ...DEFAULT_QUESTIONNAIRE_ANSWERS,
+      destination: initialDestination ?? DEFAULT_QUESTIONNAIRE_ANSWERS.destination,
+    })
     setStepErrors({})
     setSubmitError(null)
     window.sessionStorage.removeItem(key)
-  }, [key])
+  }, [initialDestination, key])
 
   const validateAll = useCallback(() => {
     const result = validateAllQuestionnaireAnswers(answers)

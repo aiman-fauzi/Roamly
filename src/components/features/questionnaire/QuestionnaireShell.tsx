@@ -23,6 +23,7 @@ import type { ApiErrorResponse } from '@/types/api'
 
 interface QuestionnaireShellProps {
   tripId: string
+  initialDestination?: string
 }
 
 const generationSteps = [
@@ -31,10 +32,10 @@ const generationSteps = [
   'Preparing sample planning',
 ]
 
-export function QuestionnaireShell({ tripId }: QuestionnaireShellProps) {
+export function QuestionnaireShell({ tripId, initialDestination }: QuestionnaireShellProps) {
   const router = useRouter()
   const toast = useToast()
-  const questionnaire = useQuestionnaire(tripId)
+  const questionnaire = useQuestionnaire(tripId, initialDestination)
   const {
     answers,
     currentStep,

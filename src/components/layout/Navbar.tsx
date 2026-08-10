@@ -4,7 +4,7 @@ import { LogoutButton } from '@/components/features/auth/LogoutButton'
 import { ROUTES } from '@/constants/routes'
 
 const links = [
-  { href: ROUTES.DASHBOARD, label: 'Dashboard' },
+  { href: ROUTES.DASHBOARD, label: 'Home' },
   { href: ROUTES.PROFILE, label: 'Profile' },
 ]
 

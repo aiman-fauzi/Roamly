@@ -1,3 +1,4 @@
+import { TripArrivalMode } from '@prisma/client'
 import type {
   FlightSelectionStrategy,
   HotelSelectionStrategy,
@@ -22,12 +23,15 @@ export type PlanningStatus =
 export interface TripTravelProfileResponse {
   id: string
   tripId: string
+  arrivalMode: 'flight' | 'self_arrival'
   originCity?: string
   originCountry?: string
   originAirportCode?: string
   destinationAirportCode?: string
   departureDate?: string
   returnDate?: string
+  expectedArrivalTime?: string
+  expectedDepartureTime?: string
   adults: number
   children: number
   infants: number
@@ -60,12 +64,15 @@ interface TripTravelProfileDependencies extends Partial<ProfileCurrencyDependenc
 }
 
 interface NormalizedTripTravelProfileInput {
+  arrivalMode?: TripArrivalMode
   originCity?: string
   originCountry?: string
   originAirportCode?: string
   destinationAirportCode?: string
   departureDate?: Date
   returnDate?: Date
+  expectedArrivalTime?: string | null
+  expectedDepartureTime?: string | null
   adults?: number
   children?: number
   infants?: number
@@ -78,6 +85,7 @@ interface NormalizedTripTravelProfileInput {
 }
 
 type SearchCriticalField =
+  | 'arrivalMode'
   | 'originAirportCode'
   | 'destinationAirportCode'
   | 'departureDate'
@@ -89,8 +97,11 @@ type SearchCriticalField =
   | 'cabinClass'
   | 'nonStopOnly'
   | 'currency'
+  | 'expectedArrivalTime'
+  | 'expectedDepartureTime'
 
 const FLIGHT_CRITICAL_FIELDS: SearchCriticalField[] = [
+  'arrivalMode',
   'originAirportCode',
   'destinationAirportCode',
   'departureDate',
@@ -111,6 +122,14 @@ const HOTEL_CRITICAL_FIELDS: SearchCriticalField[] = [
   'children',
   'rooms',
   'currency',
+]
+
+const TIMING_CRITICAL_FIELDS: SearchCriticalField[] = [
+  'arrivalMode',
+  'departureDate',
+  'returnDate',
+  'expectedArrivalTime',
+  'expectedDepartureTime',
 ]
 
 export class TripTravelProfileError extends Error {
@@ -153,15 +172,32 @@ function normalizeInput(input: TripTravelProfileUpdateInput): NormalizedTripTrav
     if (value !== undefined) normalized[key] = value
   }
 
+  assignDefined(
+    'arrivalMode',
+    input.arrivalMode === 'self_arrival'
+      ? TripArrivalMode.SELF_ARRIVAL
+      : input.arrivalMode === 'flight'
+        ? TripArrivalMode.FLIGHT
+        : undefined
+  )
   assignDefined('originCity', normalizeText(input.originCity))
   assignDefined('originCountry', normalizeText(input.originCountry))
   assignDefined('originAirportCode', input.originAirportCode)
   assignDefined('destinationAirportCode', input.destinationAirportCode)
   assignDefined(
     'departureDate',
-    input.departureDate ? dateOnlyToDate(input.departureDate) : undefined
+    input.tripStartDate || input.departureDate
+      ? dateOnlyToDate(input.tripStartDate ?? input.departureDate!)
+      : undefined
   )
-  assignDefined('returnDate', input.returnDate ? dateOnlyToDate(input.returnDate) : undefined)
+  assignDefined(
+    'returnDate',
+    input.tripEndDate || input.returnDate
+      ? dateOnlyToDate(input.tripEndDate ?? input.returnDate!)
+      : undefined
+  )
+  assignDefined('expectedArrivalTime', input.expectedArrivalTime)
+  assignDefined('expectedDepartureTime', input.expectedDepartureTime)
   assignDefined('adults', input.adults)
   assignDefined('children', input.children)
   assignDefined('infants', input.infants)
@@ -186,6 +222,7 @@ function completeProfileDraft(
   input: NormalizedTripTravelProfileInput
 ) {
   return {
+    arrivalMode: input.arrivalMode ?? existing?.arrivalMode ?? TripArrivalMode.FLIGHT,
     originAirportCode: input.originAirportCode ?? existing?.originAirportCode ?? undefined,
     destinationAirportCode:
       input.destinationAirportCode ?? existing?.destinationAirportCode ?? undefined,
@@ -219,6 +256,12 @@ function validateMergedProfile(profile: ReturnType<typeof completeProfileDraft>)
   if (profile.departureDate && profile.returnDate && profile.returnDate <= profile.departureDate) {
     issues.push('return date must be after departure date')
   }
+  if (profile.arrivalMode === TripArrivalMode.FLIGHT) {
+    if (!profile.originAirportCode) issues.push('origin airport is required for flight arrival')
+    if (!profile.destinationAirportCode) {
+      issues.push('destination airport is required for flight arrival')
+    }
+  }
 
   if (issues.length > 0) {
     throw new TripTravelProfileError('INVALID_TRAVEL_PROFILE', 'Travel profile is invalid.', 400, {
@@ -238,7 +281,11 @@ function changedFields(
   const changed = new Set<SearchCriticalField>()
   if (!existing) return changed
 
-  for (const field of [...FLIGHT_CRITICAL_FIELDS, ...HOTEL_CRITICAL_FIELDS]) {
+  for (const field of [
+    ...FLIGHT_CRITICAL_FIELDS,
+    ...HOTEL_CRITICAL_FIELDS,
+    ...TIMING_CRITICAL_FIELDS,
+  ]) {
     if (!(field in input)) continue
     const next = input[field]
     const current = existing[field]
@@ -264,20 +311,24 @@ function readiness(
   hasCompleteItinerary: boolean
 ): PlanningReadiness {
   const missingRequiredFields: string[] = []
-  if (!profile?.originAirportCode) missingRequiredFields.push('originAirportCode')
-  if (!profile?.destinationAirportCode) missingRequiredFields.push('destinationAirportCode')
+  const selfArrival = profile?.arrivalMode === TripArrivalMode.SELF_ARRIVAL
+  if (!selfArrival && !profile?.originAirportCode) missingRequiredFields.push('originAirportCode')
+  if (!selfArrival && !profile?.destinationAirportCode) {
+    missingRequiredFields.push('destinationAirportCode')
+  }
   if (!profile?.departureDate) missingRequiredFields.push('departureDate')
   if (!profile?.returnDate) missingRequiredFields.push('returnDate')
   if (!currency) missingRequiredFields.push('currency')
 
   const canSearchOffers = missingRequiredFields.length === 0
   const canSelectOffers = canSearchOffers
-  const canGenerateItinerary = canSearchOffers && hasFlightSelection && hasHotelSelection
+  const transportReady = selfArrival || hasFlightSelection
+  const canGenerateItinerary = canSearchOffers && transportReady && hasHotelSelection
   const planningStatus = hasCompleteItinerary
     ? 'COMPLETE'
     : missingRequiredFields.length > 0
       ? 'ACTION_REQUIRED'
-      : hasFlightSelection && hasHotelSelection
+      : transportReady && hasHotelSelection
         ? 'OFFERS_SELECTED'
         : 'READY_FOR_SEARCH'
 
@@ -304,12 +355,15 @@ export function serializeTravelProfile(
   return {
     id: profile.id,
     tripId: profile.tripId,
+    arrivalMode: profile.arrivalMode === TripArrivalMode.SELF_ARRIVAL ? 'self_arrival' : 'flight',
     originCity: profile.originCity ?? undefined,
     originCountry: profile.originCountry ?? undefined,
     originAirportCode: profile.originAirportCode ?? undefined,
     destinationAirportCode: profile.destinationAirportCode ?? undefined,
     departureDate: dateToDateOnly(profile.departureDate),
     returnDate: dateToDateOnly(profile.returnDate),
+    expectedArrivalTime: profile.expectedArrivalTime ?? undefined,
+    expectedDepartureTime: profile.expectedDepartureTime ?? undefined,
     adults: profile.adults,
     children: profile.children,
     infants: profile.infants,
@@ -397,6 +451,9 @@ export class TripTravelProfileService {
     const merged = completeProfileDraft(existing, normalized)
     validateMergedProfile(merged)
     const changed = changedFields(existing, normalized)
+    const modeChanged = Boolean(
+      existing && normalized.arrivalMode && existing.arrivalMode !== normalized.arrivalMode
+    )
     const invalidated: string[] = []
 
     const profile = await this.db.$transaction(async (tx) => {
@@ -424,7 +481,17 @@ export class TripTravelProfileService {
 
       return tx.tripTravelProfile.upsert({
         where: { tripId: input.tripId },
-        update: normalized,
+        update: modeChanged
+          ? {
+              ...normalized,
+              selectedOutboundFlightId: null,
+              selectedReturnFlightId: null,
+              selectionFingerprint: null,
+              selectionFingerprintVersion: null,
+              selectionProvider: null,
+              selectionReviewedAt: null,
+            }
+          : normalized,
         create: {
           tripId: input.tripId,
           ...normalized,

@@ -8,8 +8,18 @@ import { getTripById } from '@/services/tripService'
 import { ensureUser } from '@/services/userService'
 
 vi.mock('@/components/features/questionnaire/QuestionnaireShell', () => ({
-  QuestionnaireShell: ({ tripId }: { tripId: string }) => (
-    <div data-testid="questionnaire-shell" data-trip-id={tripId} />
+  QuestionnaireShell: ({
+    tripId,
+    initialDestination,
+  }: {
+    tripId: string
+    initialDestination?: string
+  }) => (
+    <div
+      data-testid="questionnaire-shell"
+      data-trip-id={tripId}
+      data-destination={initialDestination}
+    />
   ),
 }))
 
@@ -53,7 +63,8 @@ describe('QuestionnairePage', () => {
   it('verifies authenticated ownership before rendering the questionnaire shell', async () => {
     const result = (await QuestionnairePage({
       params: Promise.resolve({ tripId: 'trip-id' }),
-    })) as ReactElement<{ tripId: string }>
+      searchParams: Promise.resolve({}),
+    })) as ReactElement<{ tripId: string; initialDestination?: string }>
 
     expect(ensureUser).toHaveBeenCalledWith('owner-user-id', 'owner@example.com')
     expect(getTripById).toHaveBeenCalledWith('trip-id', 'owner-user-id')
@@ -65,6 +76,7 @@ describe('QuestionnairePage', () => {
 
     const result = (await QuestionnairePage({
       params: Promise.resolve({ tripId: 'trip-id' }),
+      searchParams: Promise.resolve({}),
     })) as ReactElement
 
     expect(getTripById).toHaveBeenCalledWith('trip-id', 'owner-user-id')
@@ -79,7 +91,24 @@ describe('QuestionnairePage', () => {
     })
 
     await expect(
-      QuestionnairePage({ params: Promise.resolve({ tripId: 'trip-id' }) })
+      QuestionnairePage({
+        params: Promise.resolve({ tripId: 'trip-id' }),
+        searchParams: Promise.resolve({}),
+      })
     ).rejects.toThrow('NEXT_REDIRECT:/login?next=%2Ftrips%2Ftrip-id%2Fquestionnaire')
+  })
+
+  it('passes only a server-validated destination preselection', async () => {
+    const supported = (await QuestionnairePage({
+      params: Promise.resolve({ tripId: 'trip-id' }),
+      searchParams: Promise.resolve({ destination: 'bangkok' }),
+    })) as ReactElement<{ initialDestination?: string }>
+    const unsupported = (await QuestionnairePage({
+      params: Promise.resolve({ tripId: 'trip-id' }),
+      searchParams: Promise.resolve({ destination: 'singapore' }),
+    })) as ReactElement<{ initialDestination?: string }>
+
+    expect(supported.props.initialDestination).toBe('Bangkok')
+    expect(unsupported.props.initialDestination).toBeUndefined()
   })
 })

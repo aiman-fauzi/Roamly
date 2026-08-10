@@ -13,7 +13,11 @@ import type { Trip } from '@/types/trip'
 
 const workspaceSteps = ['Creating draft', 'Opening questionnaire', 'Saving workspace']
 
-export function NewTripLauncher() {
+interface NewTripLauncherProps {
+  destinationSlug?: string
+}
+
+export function NewTripLauncher({ destinationSlug }: NewTripLauncherProps) {
   const router = useRouter()
   const toast = useToast()
   const hasAutoStartedRef = useRef(false)
@@ -35,14 +39,19 @@ export function NewTripLauncher() {
 
       const trip = (await response.json()) as Trip
       toast.success('Trip created.', 'Your travel workspace is ready.')
-      router.replace(ROUTES.tripQuestionnaire(trip.id))
+      const questionnaireRoute = ROUTES.tripQuestionnaire(trip.id)
+      router.replace(
+        destinationSlug
+          ? `${questionnaireRoute}?destination=${encodeURIComponent(destinationSlug)}`
+          : questionnaireRoute
+      )
     } catch {
       setError('Network error. Please try again.')
       toast.error('Unable to create trip.', 'Please check your connection and try again.')
     } finally {
       setIsCreating(false)
     }
-  }, [router, toast])
+  }, [destinationSlug, router, toast])
 
   useEffect(() => {
     if (hasAutoStartedRef.current) return
@@ -61,7 +70,10 @@ export function NewTripLauncher() {
               <p className="mt-2 text-neutral-700">A fresh trip draft is opening now.</p>
             </div>
           </div>
-          <ul className="mt-6 space-y-2 text-left text-sm text-neutral-700" aria-label="Workspace preparation steps">
+          <ul
+            className="mt-6 space-y-2 text-left text-sm text-neutral-700"
+            aria-label="Workspace preparation steps"
+          >
             {workspaceSteps.map((step) => (
               <li key={step} className="flex items-center gap-3 rounded-md bg-neutral-50 px-3 py-2">
                 <span aria-hidden="true" className="h-2 w-2 rounded-full bg-primary-500" />

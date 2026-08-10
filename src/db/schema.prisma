@@ -13,6 +13,11 @@ enum TripStatus {
   COMPLETE
 }
 
+enum TripArrivalMode {
+  FLIGHT
+  SELF_ARRIVAL
+}
+
 enum TravelCabinClass {
   ECONOMY
   PREMIUM_ECONOMY
@@ -217,12 +222,15 @@ model PreferenceSet {
 model TripTravelProfile {
   id                          String                  @id @default(uuid())
   tripId                      String                  @unique
+  arrivalMode                 TripArrivalMode         @default(FLIGHT)
   originCity                  String?                 @db.VarChar(160)
   originCountry               String?                 @db.VarChar(120)
   originAirportCode           String?                 @db.VarChar(3)
   destinationAirportCode      String?                 @db.VarChar(3)
   departureDate               DateTime?               @db.Date
   returnDate                  DateTime?               @db.Date
+  expectedArrivalTime         String?                 @db.VarChar(5)
+  expectedDepartureTime       String?                 @db.VarChar(5)
   adults                      Int                     @default(1)
   children                    Int                     @default(0)
   infants                     Int                     @default(0)

@@ -23,6 +23,18 @@
 
 ## Completed In This Pass
 
+### Itinerary Feasibility, Self-Arrival, and Home Discovery
+
+- Added a strict post-generation feasibility gate after destination/offer validation and before persistence. It validates arrival-day capacity, final-day cutoff, activity intensity/count/locality, duplicates, and locked items without weakening candidate validation.
+- Added deterministic move, strict-candidate replacement, and removal repairs, aggregate/roadmap recalculation, bounded diagnostics, and previous-itinerary preservation for unrepairable output.
+- Added additive `TripArrivalMode` persistence with a safe `FLIGHT` default plus optional expected arrival/departure times. Self-arrival skips all flight search/selection, rejects flight IDs, regenerates hotel-only trusted context, and marks flight cost as `Not included`.
+- Added conservative self-arrival timing defaults, mode-switch invalidation, hotel-required review, Kuala Lumpur planner coverage, and workspace controls for flight versus independently arranged transport.
+- Replaced the authenticated dashboard landing experience with a travel-first Home on `/dashboard`, preserving the existing route rather than adding a duplicate `/home` concept.
+- Added reviewed metadata and aliases for Kuala Lumpur, Bangkok, and Phu Quoc; unsupported destinations cannot enter the trip-creation flow.
+- Added a destination-level Leaflet adapter that reuses the itinerary map provider architecture, synchronizes search and marker selection, respects reduced motion, validates map points, and leaves search usable when tiles fail.
+- Added derived owner-scoped active-trip readiness, compact recent trips, server-validated destination preselection, and privacy-safe Home/feasibility operations.
+- No destination imports, live booking providers, scraping, or destination-data mutations were added in this milestone.
+
 ### Kuala Lumpur and Bangkok Golden Travel Expansion
 
 - Expanded the existing deterministic providers with exact `KUL <-> BKK` and `KUL <-> DMK` routes, separate BKK/DMK airport metadata, and six fictional hotels each for Bangkok and Kuala Lumpur.
@@ -119,7 +131,7 @@ Current unit coverage verifies questionnaire validation/serialization and range/
 | `npm run db:generate`   | Passed | Prisma Client generated from `src/db/schema.prisma`                                                |
 | `npm run typecheck`     | Passed | `tsc --noEmit`                                                                                     |
 | `npm run lint`          | Passed | 5 existing console warnings in destination pipeline/audit files; 0 errors                          |
-| `npm run test`          | Passed | 59 files, 364 tests                                                                                |
+| `npm run test`          | Passed | 65 files, 401 tests                                                                                |
 | `npm run build`         | Passed | Next.js 16.3.0 production build                                                                    |
 | `npm audit --omit=dev`  | Passed | Production dependency tree reports 0 vulnerabilities                                               |
 | Local dev server        | Passed | `http://localhost:3000/` returned HTTP 200 after elevated persistent launch                        |

@@ -112,6 +112,7 @@ export async function POST(request: Request, { params }: RouteContext) {
           omittedCandidates: result.summary.candidatesOmitted,
         },
         summary: result.summary,
+        feasibility: result.feasibility,
       }),
       timing,
       'success'

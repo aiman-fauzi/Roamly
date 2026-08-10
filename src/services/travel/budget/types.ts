@@ -1,13 +1,13 @@
 import type { ConvertedMoney, Money } from '@/services/travel/offers/types'
 
-export type BudgetCategoryStatus = 'KNOWN' | 'ESTIMATED' | 'PARTIAL' | 'UNKNOWN'
+export type BudgetCategoryStatus = 'KNOWN' | 'ESTIMATED' | 'PARTIAL' | 'UNKNOWN' | 'NOT_INCLUDED'
 export type EstimatedCostBasis =
   | 'per_person'
   | 'per_room'
   | 'per_night'
   | 'per_trip'
   | 'whole_party'
-export type EstimatedCostStatus = 'mock_estimate' | 'unavailable'
+export type EstimatedCostStatus = 'mock_estimate' | 'unavailable' | 'not_included'
 
 export interface EstimatedCost {
   amount: Money | null

@@ -204,4 +204,43 @@ describe('TripBudgetService', () => {
       expect.arrayContaining(['No selected flight offer.', 'No selected hotel offer.'])
     )
   })
+
+  it('marks flights as not included for self-arrival without making the total incomplete', async () => {
+    const service = new TripBudgetService({
+      now: () => new Date('2026-08-05T00:00:00.000Z'),
+      resolveRate: async ({ baseCurrency, quoteCurrency }) => ({
+        baseCurrency,
+        quoteCurrency,
+        rate: 1,
+        source: 'same_currency',
+        fetchedAt: new Date('2026-08-05T00:00:00.000Z'),
+        fromCache: false,
+      }),
+    })
+
+    const summary = await service.calculate({
+      currency: 'MYR',
+      destinationCurrency: 'MYR',
+      travelerCount: 2,
+      durationDays: 2,
+      selectedFlightOffer: null,
+      flightNotRequired: true,
+      selectedHotelOffer: hotelOffer,
+      destinationCandidates: [],
+      dailyFoodBudget: money('50.00', 'MYR'),
+      dailyLocalTransportBudget: money('20.00', 'MYR'),
+      contingencyPercent: 0,
+    })
+
+    expect(summary.flight).toMatchObject({
+      status: 'NOT_INCLUDED',
+      amount: { amount: '0.00', currency: 'MYR' },
+    })
+    expect(summary.costSummary?.flights).toMatchObject({
+      status: 'not_included',
+      amount: null,
+    })
+    expect(summary.costSummary?.wholeTripTotal).toEqual({ amount: '480.00', currency: 'MYR' })
+    expect(summary.missingData).not.toContain('No selected flight offer.')
+  })
 })

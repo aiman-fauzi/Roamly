@@ -162,8 +162,8 @@ describe('mock travel foundation', () => {
 
     const timing = buildTravelTimingConstraints(selection)
 
-    expect(timing.dayOne.recommendation).toBe('light_nearby_evening')
-    expect(timing.finalDay.recommendation).toBe('airport_transfer_only')
+    expect(timing.dayOne.recommendation).toBe('arrival_only')
+    expect(timing.finalDay.recommendation).toBe('no_activity')
   })
 
   it('uses hotel area as an attraction ranking signal', () => {

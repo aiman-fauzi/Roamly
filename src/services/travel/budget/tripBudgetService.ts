@@ -25,6 +25,7 @@ export interface TripBudgetInput {
   durationDays: number
   userBudget?: Money
   selectedFlightOffer?: FlightOffer | null
+  flightNotRequired?: boolean
   selectedHotelOffer?: HotelOffer | null
   destinationCandidates?: RankedDestinationCandidate[]
   dailyFoodBudget?: Money
@@ -93,10 +94,15 @@ function category(input: {
   travelerCount: number
 }): BudgetCategory {
   const cost: EstimatedCost = {
-    amount: input.status === 'UNKNOWN' ? null : input.amount,
+    amount: input.status === 'UNKNOWN' || input.status === 'NOT_INCLUDED' ? null : input.amount,
     currency: input.amount.currency,
     basis: input.basis,
-    status: input.status === 'UNKNOWN' ? 'unavailable' : 'mock_estimate',
+    status:
+      input.status === 'UNKNOWN'
+        ? 'unavailable'
+        : input.status === 'NOT_INCLUDED'
+          ? 'not_included'
+          : 'mock_estimate',
   }
 
   return {
@@ -140,12 +146,15 @@ export class TripBudgetService {
         )
       : null
     const flight = category({
-      status: flightConverted ? 'KNOWN' : 'UNKNOWN',
+      status: input.flightNotRequired ? 'NOT_INCLUDED' : flightConverted ? 'KNOWN' : 'UNKNOWN',
       amount: flightConverted?.converted ?? zero(currency),
       converted: flightConverted ?? undefined,
       travelerCount,
       basis: 'whole_party',
-      missingData: flightConverted ? [] : ['No selected flight offer.'],
+      assumptions: input.flightNotRequired
+        ? ['Flights are not included because the traveller is arranging transport.']
+        : [],
+      missingData: input.flightNotRequired || flightConverted ? [] : ['No selected flight offer.'],
     })
 
     const hotelConverted = input.selectedHotelOffer
@@ -230,7 +239,7 @@ export class TripBudgetService {
 
     const subtotal = addMoney(
       [flight, accommodation, attractions, food, localTransport]
-        .filter((item) => item.status !== 'UNKNOWN')
+        .filter((item) => item.status !== 'UNKNOWN' && item.status !== 'NOT_INCLUDED')
         .map((item) => item.amount),
       currency
     )
@@ -245,7 +254,8 @@ export class TripBudgetService {
       assumptions: [`Contingency is ${contingencyPercent}% of known and estimated subtotal.`],
     })
     const totalAmount = addMoney([subtotal, contingency.amount], currency)
-    const totalIsAvailable = flight.status !== 'UNKNOWN' && accommodation.status !== 'UNKNOWN'
+    const totalIsAvailable =
+      (flight.status !== 'UNKNOWN' || input.flightNotRequired) && accommodation.status !== 'UNKNOWN'
     const userBudgetOriginal = input.userBudget
       ? money(input.userBudget.amount, input.userBudget.currency)
       : undefined

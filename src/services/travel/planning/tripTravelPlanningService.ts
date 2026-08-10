@@ -31,6 +31,10 @@ import {
   resolveExchangeRate,
   type ExchangeRateResult,
 } from '@/services/exchangeRateService'
+import {
+  validateAndRepairItineraryFeasibility,
+  type FeasibilityRepairResult,
+} from '@/services/itinerary/itineraryFeasibility'
 import { getPreferenceSet } from '@/services/preferenceService'
 import { getProfileSummary } from '@/services/profileService'
 import { TripBudgetService, type TripBudgetInput } from '@/services/travel/budget/tripBudgetService'
@@ -60,6 +64,7 @@ import { TripBudgetSnapshotService } from '@/services/travel/persistence/tripBud
 import type { TripBudgetSnapshotResponse } from '@/services/travel/persistence/tripBudgetSnapshotService'
 import {
   buildItineraryTravelContext,
+  buildSelfArrivalTravelContext,
   type ItineraryTravelContext,
 } from '@/services/travel/planning/liveTravelContext'
 import { dateToDateOnly } from '@/services/travel/profile/tripTravelProfileService'
@@ -87,6 +92,7 @@ type TravelPlanningErrorCategory =
   | 'INSUFFICIENT_CANDIDATES'
   | 'INVALID_SELECTION'
   | 'INCOMPLETE_LOGISTICS'
+  | 'ITINERARY_FEASIBILITY_FAILED'
 
 interface LoadedTrip {
   id: string
@@ -201,15 +207,16 @@ export interface TripTravelPlanningSummary {
   destination: string
   cityId: string
   cityName: string
-  originAirportCode: string
-  destinationAirportCode: string
+  arrivalMode: 'flight' | 'self_arrival'
+  originAirportCode?: string
+  destinationAirportCode?: string
   departureDate: string
   returnDate: string
   checkInDate: string
   checkOutDate: string
   travelerCount: number
   rooms: number
-  flightResultStatus: TravelOfferResultStatus
+  flightResultStatus: TravelOfferResultStatus | 'NOT_REQUIRED'
   hotelResultStatus: TravelOfferResultStatus
   flightOffersReturned: number
   hotelOffersReturned: number
@@ -219,7 +226,7 @@ export interface TripTravelPlanningSummary {
   selectedHotelOfferId?: string
   selectedFlightSnapshotId?: string
   selectedHotelSnapshotId?: string
-  flightSelectionSource: 'USER_SELECTED' | 'SYSTEM_RECOMMENDED' | 'NOT_SELECTED'
+  flightSelectionSource: 'USER_SELECTED' | 'SYSTEM_RECOMMENDED' | 'NOT_SELECTED' | 'NOT_REQUIRED'
   hotelSelectionSource: 'USER_SELECTED' | 'SYSTEM_RECOMMENDED' | 'NOT_SELECTED'
   flightTotal?: FlightOffer['totalPrice']
   hotelTotal?: HotelOffer['totalPrice']
@@ -242,11 +249,11 @@ export interface TripTravelPlanningSummary {
 
 export interface TripTravelPlanningPreviewResult {
   trip: Trip
-  flightSearch: FlightSearchResult
+  flightSearch: FlightSearchResult | null
   hotelSearch: HotelSearchResult
   rankedFlightOffers: RankedFlightOffer[]
   rankedHotelOffers: RankedHotelOffer[]
-  selectedFlightOffer: RankedFlightOffer
+  selectedFlightOffer: RankedFlightOffer | null
   selectedHotelOffer: RankedHotelOffer
   budgetSummary: TripBudgetSummary
   itineraryTravelContext: ItineraryTravelContext
@@ -262,6 +269,7 @@ export interface TripTravelPlanningPreviewResult {
 export interface TripTravelPlanningResult extends TripTravelPlanningPreviewResult {
   itinerary: GenerateItineraryResponse
   request: GenerateItineraryRequest
+  feasibility: FeasibilityRepairResult
 }
 
 interface RequiredPreferenceFields {
@@ -557,20 +565,22 @@ function uniqueRankedHotels(
 }
 
 function buildTravelOffersContext(
-  selectedFlightOffer: RankedFlightOffer,
+  selectedFlightOffer: RankedFlightOffer | null,
   selectedHotelOffer: RankedHotelOffer,
   rankedFlightOffers: RankedFlightOffer[],
   rankedHotelOffers: RankedHotelOffer[]
 ): TravelOffersGeminiContext {
   return {
-    flightOffers: uniqueRankedFlights(selectedFlightOffer, rankedFlightOffers)
-      .slice(0, GEMINI_OFFER_LIMIT)
-      .map((offer) => ({
-        offerId: offer.id,
-        summary: flightOfferSummary(offer),
-        totalPrice: offer.totalPrice,
-        refundable: offer.refundable,
-      })),
+    flightOffers: selectedFlightOffer
+      ? uniqueRankedFlights(selectedFlightOffer, rankedFlightOffers)
+          .slice(0, GEMINI_OFFER_LIMIT)
+          .map((offer) => ({
+            offerId: offer.id,
+            summary: flightOfferSummary(offer),
+            totalPrice: offer.totalPrice,
+            refundable: offer.refundable,
+          }))
+      : [],
     hotelOffers: uniqueRankedHotels(selectedHotelOffer, rankedHotelOffers)
       .slice(0, GEMINI_OFFER_LIMIT)
       .map((offer) => ({
@@ -580,7 +590,7 @@ function buildTravelOffersContext(
         totalPrice: offer.totalPrice,
         refundable: offer.refundable,
       })),
-    selectedFlightOfferId: selectedFlightOffer.id,
+    selectedFlightOfferId: selectedFlightOffer?.id,
     selectedHotelOfferId: selectedHotelOffer.id,
   }
 }
@@ -643,11 +653,11 @@ export interface FullItineraryPlanningContext extends TripTravelPlanningPreviewR
   profile: ProfileForPlanning
   destinationCurrency: string
   exchangeRate: ExchangeRateResult
-  flightRequest: FlightSearchRequest
+  flightRequest: FlightSearchRequest | null
   hotelRequest: HotelSearchRequest
   selectedFlightSnapshotId?: string
   selectedHotelSnapshotId?: string
-  flightSelectionSource: 'USER_SELECTED' | 'SYSTEM_RECOMMENDED'
+  flightSelectionSource: 'USER_SELECTED' | 'SYSTEM_RECOMMENDED' | 'NOT_REQUIRED'
   hotelSelectionSource: 'USER_SELECTED' | 'SYSTEM_RECOMMENDED'
 }
 
@@ -809,14 +819,67 @@ export class TripTravelPlanningService {
         )
       }
 
+      const candidateValidatedItinerary = attachSelectedOfferIds(
+        attachCandidateMetadataToItinerary(itinerary, prepared.destinationContext),
+        prepared.travelOffersContext
+      )
+      const feasibility = options.timing
+        ? options.timing.measureSync('itinerary_feasibility_validation', () =>
+            validateAndRepairItineraryFeasibility({
+              itinerary: candidateValidatedItinerary,
+              travelContext: prepared.itineraryTravelContext,
+              candidates: prepared.destinationContext.candidates,
+            })
+          )
+        : validateAndRepairItineraryFeasibility({
+            itinerary: candidateValidatedItinerary,
+            travelContext: prepared.itineraryTravelContext,
+            candidates: prepared.destinationContext.candidates,
+          })
+      if (feasibility.status === 'unrepairable') {
+        options.timing?.emitBoundedOperation({
+          operation: 'itinerary_feasibility_failure',
+          status: 'failure',
+          statusCode: 422,
+          errorCode: 'ITINERARY_FEASIBILITY_FAILED',
+          resultCount: feasibility.issues.length,
+        })
+        throw new TravelPlanningError(
+          'ITINERARY_FEASIBILITY_FAILED',
+          'Generated itinerary could not fit the trusted travel windows.',
+          422,
+          recoverableDetails({
+            category: 'ITINERARY_FEASIBILITY_FAILED',
+            previousItineraryPreserved: previousItineraryPreserved(prepared.trip),
+            details: {
+              ...prepared.summary,
+              feasibility: {
+                status: feasibility.status,
+                issues: feasibility.issues,
+                repairs: [],
+              },
+            },
+          })
+        )
+      }
+      if (feasibility.status === 'repaired') {
+        options.timing?.emitBoundedOperation({
+          operation: 'itinerary_feasibility_repair',
+          status: 'success',
+          statusCode: 200,
+          resultCount: feasibility.repairs.length,
+        })
+      }
       const validatedItinerary = {
-        ...attachSelectedOfferIds(
-          attachCandidateMetadataToItinerary(itinerary, prepared.destinationContext),
-          prepared.travelOffersContext
-        ),
+        ...feasibility.itinerary,
         itineraryTravelContext: prepared.itineraryTravelContext,
         planningPreview: prepared.planningPreview,
         budgetSummary: prepared.budgetSummary,
+        feasibility: {
+          status: feasibility.status,
+          issues: feasibility.issues,
+          repairs: feasibility.repairs,
+        },
       }
       let resultTrip: Trip = prepared.trip
       const summary: TripTravelPlanningSummary = {
@@ -842,6 +905,7 @@ export class TripTravelPlanningService {
         itinerary: validatedItinerary,
         request,
         summary,
+        feasibility,
       }
     } finally {
       releasePlanningLock(options.tripId)
@@ -882,24 +946,42 @@ export class TripTravelPlanningService {
     }
 
     const persistedTravelProfile = await this.dependencies.getTravelProfile(options.tripId)
-    const destinationAirportCode = requirePlanningField(
-      planningInputValue(
-        options.input.destinationAirportCode,
-        persistedTravelProfile?.destinationAirportCode,
-        inferDestinationAirport(destinationCity)
-      ),
-      'destinationAirportCode',
-      trip
-    )
+    const selfArrival =
+      options.input.arrivalMode === 'self_arrival' ||
+      (options.input.arrivalMode == null && persistedTravelProfile?.arrivalMode === 'SELF_ARRIVAL')
+    if (selfArrival && options.input.selectedFlightOfferId) {
+      throw new TravelPlanningError(
+        'FLIGHT_SELECTION_NOT_ALLOWED',
+        'Flight offers cannot be selected for a self-arrival trip.',
+        422,
+        recoverableDetails({
+          category: 'INVALID_SELECTION',
+          previousItineraryPreserved: previousItineraryPreserved(trip),
+        })
+      )
+    }
+    const destinationAirportCode = selfArrival
+      ? null
+      : requirePlanningField(
+          planningInputValue(
+            options.input.destinationAirportCode,
+            persistedTravelProfile?.destinationAirportCode,
+            inferDestinationAirport(destinationCity)
+          ),
+          'destinationAirportCode',
+          trip
+        )
 
-    const originAirportCode = requirePlanningField(
-      planningInputValue(
-        options.input.originAirportCode,
-        persistedTravelProfile?.originAirportCode
-      ),
-      'originAirportCode',
-      trip
-    )
+    const originAirportCode = selfArrival
+      ? null
+      : requirePlanningField(
+          planningInputValue(
+            options.input.originAirportCode,
+            persistedTravelProfile?.originAirportCode
+          ),
+          'originAirportCode',
+          trip
+        )
     const departureDate = requirePlanningField(
       planningDateValue(options.input.departureDate, persistedTravelProfile?.departureDate),
       'departureDate',
@@ -985,19 +1067,21 @@ export class TripTravelPlanningService {
     }
 
     const itineraryCenter = compactCandidateCenter(destinationContext.candidates)
-    const flightRequest: FlightSearchRequest = {
-      originAirportCode,
-      destinationAirportCode,
-      departureDate,
-      returnDate,
-      adults,
-      children,
-      infants,
-      cabinClass,
-      currency,
-      nonStopOnly,
-      simulationMode: options.input.simulationMode,
-    }
+    const flightRequest: FlightSearchRequest | null = selfArrival
+      ? null
+      : {
+          originAirportCode: originAirportCode!,
+          destinationAirportCode: destinationAirportCode!,
+          departureDate,
+          returnDate,
+          adults,
+          children,
+          infants,
+          cabinClass,
+          currency,
+          nonStopOnly,
+          simulationMode: options.input.simulationMode,
+        }
     const hotelRequest: HotelSearchRequest = {
       cityId: destinationCity.id,
       destinationSlug: destinationCity.slug,
@@ -1012,14 +1096,18 @@ export class TripTravelPlanningService {
     }
     const searchOptions = { refresh: options.input.refreshOffers }
     const [flightSearch, hotelSearch] = await Promise.all([
-      this.dependencies.travelOfferService.searchFlights(flightRequest, searchOptions),
+      flightRequest
+        ? this.dependencies.travelOfferService.searchFlights(flightRequest, searchOptions)
+        : Promise.resolve(null),
       this.dependencies.travelOfferService.searchHotels(hotelRequest, searchOptions),
     ])
 
-    this.assertOfferSearchSucceeded('flight', flightSearch, trip)
+    if (flightSearch) this.assertOfferSearchSucceeded('flight', flightSearch, trip)
     this.assertOfferSearchSucceeded('hotel', hotelSearch, trip)
 
-    const rankedFlightOffers = rankFlightOffers(flightSearch.offers, flightSelectionStrategy)
+    const rankedFlightOffers = flightSearch
+      ? rankFlightOffers(flightSearch.offers, flightSelectionStrategy)
+      : []
     const rankedHotelOffers = rankHotelOffers(
       hotelSearch.offers,
       hotelSelectionStrategy,
@@ -1029,24 +1117,21 @@ export class TripTravelPlanningService {
       this.dependencies.getCurrentFlightSelection(options.tripId),
       this.dependencies.getCurrentHotelSelection(options.tripId),
     ])
-    const selectedPersistedFlightOffer = usableFlightSelection(
-      currentFlightSelection,
-      flightSearch,
-      rankedFlightOffers,
-      new Date()
-    )
-    const requestedFlightOfferId =
-      options.input.selectedFlightOfferId ?? selectedPersistedFlightOffer?.id
-    const selectedFlightOffer = selectFlightOffer(
-      rankedFlightOffers,
-      flightSelectionStrategy,
-      requestedFlightOfferId
-    )
-    const flightSelectionSource =
-      selectedPersistedFlightOffer?.id === selectedFlightOffer?.id
-        ? 'USER_SELECTED'
-        : 'SYSTEM_RECOMMENDED'
-    if (!selectedFlightOffer) {
+    const selectedPersistedFlightOffer = flightSearch
+      ? usableFlightSelection(currentFlightSelection, flightSearch, rankedFlightOffers, new Date())
+      : null
+    const requestedFlightOfferId = selfArrival
+      ? undefined
+      : options.input.selectedFlightOfferId ?? selectedPersistedFlightOffer?.id
+    const selectedFlightOffer = selfArrival
+      ? null
+      : selectFlightOffer(rankedFlightOffers, flightSelectionStrategy, requestedFlightOfferId)
+    const flightSelectionSource = selfArrival
+      ? ('NOT_REQUIRED' as const)
+      : selectedPersistedFlightOffer?.id === selectedFlightOffer?.id
+        ? ('USER_SELECTED' as const)
+        : ('SYSTEM_RECOMMENDED' as const)
+    if (!selfArrival && !selectedFlightOffer) {
       throw new TravelPlanningError(
         'UNKNOWN_FLIGHT_OFFER_ID',
         options.input.selectedFlightOfferId
@@ -1104,21 +1189,34 @@ export class TripTravelPlanningService {
       selectedFlightOffer,
       selectedHotelOffer,
       destinationCandidates: selectedCandidates,
+      flightNotRequired: selfArrival,
     })
     let itineraryTravelContext: ItineraryTravelContext
     try {
-      itineraryTravelContext = buildItineraryTravelContext({
-        selectedFlightOffer,
-        selectedHotelOffer,
-        budgetSummary,
-        departureDate,
-        returnDate,
-        originAirportCode,
-        destinationAirportCode,
-        travellerCount: travelerCount,
-        roomCount: rooms,
-        destinationCandidates: selectedCandidates,
-      })
+      itineraryTravelContext = selfArrival
+        ? buildSelfArrivalTravelContext({
+            selectedHotelOffer,
+            budgetSummary,
+            tripStartDate: departureDate,
+            tripEndDate: returnDate,
+            expectedArrivalTime:
+              options.input.expectedArrivalTime ?? persistedTravelProfile?.expectedArrivalTime,
+            expectedDepartureTime:
+              options.input.expectedDepartureTime ?? persistedTravelProfile?.expectedDepartureTime,
+            destinationCandidates: selectedCandidates,
+          })
+        : buildItineraryTravelContext({
+            selectedFlightOffer: selectedFlightOffer!,
+            selectedHotelOffer,
+            budgetSummary,
+            departureDate,
+            returnDate,
+            originAirportCode: originAirportCode!,
+            destinationAirportCode: destinationAirportCode!,
+            travellerCount: travelerCount,
+            roomCount: rooms,
+            destinationCandidates: selectedCandidates,
+          })
     } catch (error) {
       throw new TravelPlanningError(
         'TRUSTED_TRAVEL_CONTEXT_UNAVAILABLE',
@@ -1234,16 +1332,16 @@ export class TripTravelPlanningService {
     mode: TripTravelPlanningMode
     preferences: RequiredPreferenceFields
     destinationCity: DestinationCityResolution
-    flightRequest: FlightSearchRequest
+    flightRequest: FlightSearchRequest | null
     hotelRequest: HotelSearchRequest
-    flightSearch: FlightSearchResult
+    flightSearch: FlightSearchResult | null
     hotelSearch: HotelSearchResult
-    selectedFlightOffer: RankedFlightOffer
+    selectedFlightOffer: RankedFlightOffer | null
     selectedHotelOffer: RankedHotelOffer
     destinationRetrieval: DestinationRetrievalResult
     destinationContext: GeminiDestinationContext
     budgetSummary: TripBudgetSummary
-    flightSelectionSource: 'USER_SELECTED' | 'SYSTEM_RECOMMENDED'
+    flightSelectionSource: 'USER_SELECTED' | 'SYSTEM_RECOMMENDED' | 'NOT_REQUIRED'
     hotelSelectionSource: 'USER_SELECTED' | 'SYSTEM_RECOMMENDED'
     selectedFlightSnapshotId?: string
     selectedHotelSnapshotId?: string
@@ -1254,27 +1352,28 @@ export class TripTravelPlanningService {
       destination: input.preferences.destination,
       cityId: input.destinationCity.id,
       cityName: input.destinationCity.name,
-      originAirportCode: input.flightRequest.originAirportCode,
-      destinationAirportCode: input.flightRequest.destinationAirportCode,
-      departureDate: input.flightRequest.departureDate,
-      returnDate: input.flightRequest.returnDate ?? input.hotelRequest.checkOutDate,
+      arrivalMode: input.flightRequest ? 'flight' : 'self_arrival',
+      originAirportCode: input.flightRequest?.originAirportCode,
+      destinationAirportCode: input.flightRequest?.destinationAirportCode,
+      departureDate: input.flightRequest?.departureDate ?? input.hotelRequest.checkInDate,
+      returnDate: input.flightRequest?.returnDate ?? input.hotelRequest.checkOutDate,
       checkInDate: input.hotelRequest.checkInDate,
       checkOutDate: input.hotelRequest.checkOutDate,
-      travelerCount: input.flightRequest.adults + (input.flightRequest.children ?? 0),
+      travelerCount: input.hotelRequest.adults + (input.hotelRequest.children ?? 0),
       rooms: input.hotelRequest.rooms,
-      flightResultStatus: input.flightSearch.status,
+      flightResultStatus: input.flightSearch?.status ?? 'NOT_REQUIRED',
       hotelResultStatus: input.hotelSearch.status,
-      flightOffersReturned: input.flightSearch.offers.length,
+      flightOffersReturned: input.flightSearch?.offers.length ?? 0,
       hotelOffersReturned: input.hotelSearch.offers.length,
-      flightCacheStatus: input.flightSearch.cacheStatus,
+      flightCacheStatus: input.flightSearch?.cacheStatus,
       hotelCacheStatus: input.hotelSearch.cacheStatus,
-      selectedFlightOfferId: input.selectedFlightOffer.id,
+      selectedFlightOfferId: input.selectedFlightOffer?.id,
       selectedHotelOfferId: input.selectedHotelOffer.id,
       selectedFlightSnapshotId: input.selectedFlightSnapshotId,
       selectedHotelSnapshotId: input.selectedHotelSnapshotId,
       flightSelectionSource: input.flightSelectionSource,
       hotelSelectionSource: input.hotelSelectionSource,
-      flightTotal: input.selectedFlightOffer.totalPrice,
+      flightTotal: input.selectedFlightOffer?.totalPrice,
       hotelTotal: input.selectedHotelOffer.totalPrice,
       eligibleCandidates: input.destinationRetrieval.candidates.length,
       candidatesSentToGemini: input.destinationContext.candidates.length,

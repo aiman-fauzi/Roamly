@@ -16,6 +16,18 @@ export interface TravelSelectionFingerprintInput {
   provider?: typeof TRAVEL_SELECTION_PROVIDER
 }
 
+export interface SelfArrivalSelectionFingerprintInput {
+  destination: string
+  tripStartDate: string
+  tripEndDate: string
+  expectedArrivalTime?: string | null
+  expectedDepartureTime?: string | null
+  travellers: number
+  rooms: number
+  currency: string
+  provider?: typeof TRAVEL_SELECTION_PROVIDER
+}
+
 export function buildTravelSelectionFingerprint(input: TravelSelectionFingerprintInput): string {
   return buildOfferSearchFingerprint({
     fingerprintVersion: TRAVEL_SELECTION_FINGERPRINT_VERSION,
@@ -27,6 +39,24 @@ export function buildTravelSelectionFingerprint(input: TravelSelectionFingerprin
     travellers: input.travellers,
     rooms: input.rooms,
     cabinClass: input.cabinClass.trim().toUpperCase(),
+    currency: input.currency.trim().toUpperCase(),
+    provider: input.provider ?? TRAVEL_SELECTION_PROVIDER,
+  })
+}
+
+export function buildSelfArrivalSelectionFingerprint(
+  input: SelfArrivalSelectionFingerprintInput
+): string {
+  return buildOfferSearchFingerprint({
+    fingerprintVersion: TRAVEL_SELECTION_FINGERPRINT_VERSION,
+    arrivalMode: 'SELF_ARRIVAL',
+    destination: input.destination.trim().toLowerCase(),
+    tripStartDate: input.tripStartDate,
+    tripEndDate: input.tripEndDate,
+    expectedArrivalTime: input.expectedArrivalTime ?? 'DEFAULT',
+    expectedDepartureTime: input.expectedDepartureTime ?? 'DEFAULT',
+    travellers: input.travellers,
+    rooms: input.rooms,
     currency: input.currency.trim().toUpperCase(),
     provider: input.provider ?? TRAVEL_SELECTION_PROVIDER,
   })

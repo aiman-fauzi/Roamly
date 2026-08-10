@@ -110,6 +110,7 @@ function validSelectionResponse(
   })
   return {
     state: 'valid',
+    arrivalMode: 'flight',
     version,
     reviewedAt: '2026-08-06T00:00:00.000Z',
     searchInputs: {
@@ -147,6 +148,7 @@ describe('TravelPlanningWorkspace', () => {
       if (url.endsWith('/travel-selection') && !init?.method) {
         return Response.json({ state: 'none', version: 0 })
       }
+      if (url.endsWith('/travel-profile')) return Response.json({})
       if (url.endsWith('/flights')) return Response.json(flights)
       if (url.endsWith('/hotels')) return Response.json(hotels)
       if (url.endsWith('/travel-selection') && init?.method === 'PUT') {

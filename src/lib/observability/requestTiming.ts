@@ -82,7 +82,10 @@ export class RequestTiming {
   private finished = false
   private resultCount: number | null = null
 
-  constructor(readonly operation: string, requestId: string = randomUUID()) {
+  constructor(
+    readonly operation: string,
+    requestId: string = randomUUID()
+  ) {
     this.requestId = requestId
     this.runtimeState = runtimeHasHandledRequest ? 'warm' : 'cold'
     runtimeHasHandledRequest = true
@@ -131,6 +134,27 @@ export class RequestTiming {
 
   setResultCount(count: number): void {
     if (Number.isInteger(count) && count >= 0) this.resultCount = count
+  }
+
+  emitBoundedOperation(input: {
+    operation: string
+    status: OperationStatus
+    statusCode: number
+    errorCode?: string | null
+    resultCount?: number | null
+  }): void {
+    emitOperationMetric({
+      operation: input.operation,
+      requestId: this.requestId,
+      durationMs: 0,
+      status: input.status,
+      statusCode: input.statusCode,
+      region: this.region,
+      cacheStatus: 'not_applicable',
+      errorCode: input.errorCode ?? null,
+      runtimeState: this.runtimeState,
+      resultCount: input.resultCount ?? null,
+    })
   }
 
   serverTiming(): string {

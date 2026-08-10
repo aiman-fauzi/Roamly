@@ -39,17 +39,29 @@ export function TravelContextSummary({
             </h2>
           </div>
           <p className="text-sm font-medium text-neutral-700">
-            {context.outboundFlight.originAirportCode} to{' '}
-            {context.outboundFlight.destinationAirportCode} - {context.hotel.nights} nights
+            {context.arrivalMode === 'self_arrival'
+              ? `Self-arrival - ${context.hotel.nights} nights`
+              : `${context.outboundFlight!.originAirportCode} to ${context.outboundFlight!.destinationAirportCode} - ${context.hotel.nights} nights`}
           </p>
         </div>
         <MockDataNotice />
       </Card>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <FlightOptionCard option={context.outboundFlight} title="Outbound flight" selected />
-        <FlightOptionCard option={context.returnFlight} title="Return flight" selected />
-      </div>
+      {context.arrivalMode === 'flight' && context.outboundFlight && context.returnFlight ? (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <FlightOptionCard option={context.outboundFlight} title="Outbound flight" selected />
+          <FlightOptionCard option={context.returnFlight} title="Return flight" selected />
+        </div>
+      ) : (
+        <Card>
+          <p className="font-semibold text-neutral-900">
+            You&apos;re arranging your own transport.
+          </p>
+          <p className="mt-1 text-sm text-neutral-700">
+            Roamly uses your expected arrival and departure times for day planning.
+          </p>
+        </Card>
+      )}
 
       <HotelOptionCard option={context.hotel} selected />
 

@@ -392,6 +392,13 @@ export class TripOfferSelectionService {
     refreshOffers?: boolean
   }): Promise<FlightSelectionResponse> {
     const context = await this.loadContext(input.tripId, input.userId)
+    if (context.travelProfile.arrivalMode === 'SELF_ARRIVAL') {
+      throw new TripOfferSelectionError(
+        'FLIGHT_SELECTION_NOT_ALLOWED',
+        'Flight offers cannot be selected for a self-arrival trip.',
+        422
+      )
+    }
     const request = this.flightRequest(context, input.simulationMode)
     const result = await this.travelOfferService.searchFlights(request, {
       refresh: input.refreshOffers,

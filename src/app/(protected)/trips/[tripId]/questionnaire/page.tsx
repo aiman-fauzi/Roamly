@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation'
 import { QuestionnaireShell } from '@/components/features/questionnaire/QuestionnaireShell'
 import { ROUTES } from '@/constants/routes'
 import { getOptionalAuthenticatedUser } from '@/lib/auth/serverAuth'
+import { getSupportedDestinationBySlug } from '@/services/destinations/supportedDestinations'
 import { getTripById } from '@/services/tripService'
 import { ensureUser } from '@/services/userService'
 
@@ -46,10 +47,13 @@ function TripUnavailable() {
 
 export default async function QuestionnairePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ tripId: string }>
+  searchParams: Promise<{ destination?: string | string[] }>
 }) {
   const { tripId } = await params
+  const query = await searchParams
   const user = await getOptionalAuthenticatedUser()
 
   if (!user) {
@@ -60,5 +64,8 @@ export default async function QuestionnairePage({
   const trip = await getTripById(tripId, user.id)
   if (!trip) return <TripUnavailable />
 
-  return <QuestionnaireShell tripId={tripId} />
+  const requestedDestination = typeof query.destination === 'string' ? query.destination : null
+  const destination = getSupportedDestinationBySlug(requestedDestination)
+
+  return <QuestionnaireShell tripId={tripId} initialDestination={destination?.name} />
 }

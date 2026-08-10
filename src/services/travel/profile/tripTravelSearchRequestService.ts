@@ -35,7 +35,7 @@ interface TripTravelSearchRequestDependencies {
 export interface TripTravelSearchRequests {
   travelProfile: TripTravelProfile
   destinationCity: DestinationCityResolution
-  flightRequest: FlightSearchRequest
+  flightRequest: FlightSearchRequest | null
   hotelRequest: HotelSearchRequest
 }
 
@@ -141,23 +141,26 @@ export class TripTravelSearchRequestService {
       originCountry: overrides.originCountry ?? travelProfile.originCountry,
     }).currency
 
-    const flightRequest: FlightSearchRequest = {
-      originAirportCode:
-        overrides.originAirportCode ??
-        requireValue(travelProfile.originAirportCode, 'originAirportCode'),
-      destinationAirportCode:
-        overrides.destinationAirportCode ??
-        requireValue(travelProfile.destinationAirportCode, 'destinationAirportCode'),
-      departureDate,
-      returnDate,
-      adults,
-      children,
-      infants: overrides.infants ?? travelProfile.infants,
-      cabinClass: overrides.cabinClass ?? travelProfile.cabinClass,
-      currency,
-      nonStopOnly: overrides.nonStopOnly ?? travelProfile.nonStopOnly,
-      simulationMode: overrides.simulationMode,
-    }
+    const selfArrival = travelProfile.arrivalMode === 'SELF_ARRIVAL'
+    const flightRequest: FlightSearchRequest | null = selfArrival
+      ? null
+      : {
+          originAirportCode:
+            overrides.originAirportCode ??
+            requireValue(travelProfile.originAirportCode, 'originAirportCode'),
+          destinationAirportCode:
+            overrides.destinationAirportCode ??
+            requireValue(travelProfile.destinationAirportCode, 'destinationAirportCode'),
+          departureDate,
+          returnDate,
+          adults,
+          children,
+          infants: overrides.infants ?? travelProfile.infants,
+          cabinClass: overrides.cabinClass ?? travelProfile.cabinClass,
+          currency,
+          nonStopOnly: overrides.nonStopOnly ?? travelProfile.nonStopOnly,
+          simulationMode: overrides.simulationMode,
+        }
     const hotelRequest: HotelSearchRequest = {
       cityId: destinationCity.id,
       destinationSlug: destinationCity.slug,
@@ -166,7 +169,7 @@ export class TripTravelSearchRequestService {
       adults,
       children,
       rooms: overrides.rooms ?? travelProfile.rooms,
-      currency: flightRequest.currency,
+      currency,
       simulationMode: overrides.simulationMode,
     }
 

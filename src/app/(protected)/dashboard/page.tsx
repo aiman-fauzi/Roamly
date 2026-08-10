@@ -1,18 +1,22 @@
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 
-import { DashboardView } from '@/components/features/trips/DashboardView'
+import { HomeView } from '@/components/features/home/HomeView'
 import { ROUTES } from '@/constants/routes'
+import { HomeService } from '@/services/home/homeService'
 import { getCurrentProfileSummary } from '@/services/profileCompletion'
 
 export const metadata: Metadata = {
-  title: 'Dashboard',
+  title: 'Home',
 }
 
 export default async function DashboardPage() {
   const summary = await getCurrentProfileSummary()
   if (!summary) redirect(ROUTES.LOGIN)
   if (!summary.profile.profileComplete) redirect(ROUTES.PROFILE_SETUP)
+  const homeData = await new HomeService().getForUser(summary.profile.userId)
 
-  return <DashboardView />
+  return (
+    <HomeView displayName={summary.profile.displayName || 'traveller'} initialData={homeData} />
+  )
 }

@@ -45,4 +45,12 @@ describe('NewTripLauncher', () => {
     expect(fetch).toHaveBeenCalledTimes(1)
     expect(fetch).toHaveBeenCalledWith('/api/trips', { method: 'POST' })
   })
+
+  it('keeps a validated destination slug when opening the questionnaire', async () => {
+    render(<NewTripLauncher destinationSlug="phu-quoc" />)
+
+    await waitFor(() => {
+      expect(replace).toHaveBeenCalledWith('/trips/trip-id/questionnaire?destination=phu-quoc')
+    })
+  })
 })

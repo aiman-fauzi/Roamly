@@ -253,6 +253,41 @@ function createService(
 }
 
 describe('TripTravelPlanningService', () => {
+  it('builds a self-arrival preview without searching or selecting flights', async () => {
+    const flightSearch = vi.spyOn(MockFlightOfferProvider.prototype, 'searchFlights')
+    const { service, generateItinerary } = createService({
+      getTravelProfile: vi.fn().mockResolvedValue({
+        ...travelProfile,
+        arrivalMode: 'SELF_ARRIVAL',
+        originAirportCode: null,
+        destinationAirportCode: null,
+        departureDate: new Date('2026-09-01T00:00:00.000Z'),
+        returnDate: new Date('2026-09-03T00:00:00.000Z'),
+        expectedArrivalTime: '16:00',
+        expectedDepartureTime: '12:00',
+      }) as never,
+    })
+
+    const result = await service.previewBudget({
+      tripId: 'trip-1',
+      userId: 'user-1',
+      input: { arrivalMode: 'self_arrival', persist: false },
+    })
+
+    expect(flightSearch).not.toHaveBeenCalled()
+    expect(result.flightSearch).toBeNull()
+    expect(result.selectedFlightOffer).toBeNull()
+    expect(result.summary).toMatchObject({
+      arrivalMode: 'self_arrival',
+      flightOffersReturned: 0,
+      flightSelectionSource: 'NOT_REQUIRED',
+    })
+    expect(result.budgetSummary.flight.status).toBe('NOT_INCLUDED')
+    expect(result.itineraryTravelContext.arrivalMode).toBe('self_arrival')
+    expect(generateItinerary).not.toHaveBeenCalled()
+    flightSearch.mockRestore()
+  })
+
   it('runs a full mocked orchestration and persists only validated output', async () => {
     const { service, persistTrip, generateItinerary } = createService()
 
@@ -266,9 +301,9 @@ describe('TripTravelPlanningService', () => {
       },
     })
 
-    expect(result.flightSearch.offers).toHaveLength(9)
+    expect(result.flightSearch?.offers).toHaveLength(9)
     expect(result.hotelSearch.offers).toHaveLength(6)
-    expect(result.selectedFlightOffer.mockFlightPair).toMatchObject({
+    expect(result.selectedFlightOffer?.mockFlightPair).toMatchObject({
       outbound: {
         originAirportCode: 'BKK',
         destinationAirportCode: 'KUL',
@@ -295,7 +330,7 @@ describe('TripTravelPlanningService', () => {
     expect(result.summary).toMatchObject({
       flightOffersReturned: 9,
       hotelOffersReturned: 6,
-      selectedFlightOfferId: result.selectedFlightOffer.id,
+      selectedFlightOfferId: result.selectedFlightOffer?.id,
       selectedHotelOfferId: result.selectedHotelOffer.id,
       flightSelectionSource: 'SYSTEM_RECOMMENDED',
       hotelSelectionSource: 'SYSTEM_RECOMMENDED',
@@ -307,13 +342,13 @@ describe('TripTravelPlanningService', () => {
       validationStatus: 'PASSED',
       persisted: true,
     })
-    expect(result.itinerary.selectedFlightOfferId).toBe(result.selectedFlightOffer.id)
+    expect(result.itinerary.selectedFlightOfferId).toBe(result.selectedFlightOffer?.id)
     expect(result.itinerary.selectedHotelOfferId).toBe(result.selectedHotelOffer.id)
     expect(result.budgetSnapshot?.id).toBe('budget-snapshot-1')
     expect(generateItinerary).toHaveBeenCalledWith(
       expect.objectContaining({
         travelOffersContext: expect.objectContaining({
-          selectedFlightOfferId: result.selectedFlightOffer.id,
+          selectedFlightOfferId: result.selectedFlightOffer?.id,
           selectedHotelOfferId: result.selectedHotelOffer.id,
         }),
         budgetSummary: expect.objectContaining({

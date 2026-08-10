@@ -69,10 +69,12 @@ Deterministic golden-test coverage includes `KUL <-> PQC`, `KUL <-> BKK`, and
 fixtures cover Phu Quoc, Bangkok, and Kuala Lumpur. All options retain the in-app notice
 "Sample travel options - live price and availability are not connected."
 
-Kuala Lumpur can be tested as a flight destination from `BKK` or `DMK`. A local traveller
-who reaches Kuala Lumpur independently still cannot select a `self_arrival` mode because the
-current persisted travel profile requires a flight pair. Adding that mode is intentionally
-deferred until it can be modeled without weakening trusted offer regeneration.
+Kuala Lumpur can be tested as a flight destination from `BKK` or `DMK`, or as a local
+`self_arrival` trip. Self-arrival stores trip dates and optional expected arrival/departure
+times, searches only deterministic hotels, marks flights as `Not included`, and regenerates
+the reviewed hotel selection without accepting flight IDs. Missing times use documented
+conservative 15:00 arrival and 12:00 departure defaults; they are planning assumptions, not
+transport schedules.
 
 Trip-scoped API routes:
 
@@ -99,11 +101,22 @@ Budget previews preserve original offer currencies, convert through the exchange
 
 The full planning route sends Gemini only compact offer summaries, selected offer IDs, the deterministic budget summary, and destination candidate IDs. Unknown destination candidate IDs or travel offer IDs are rejected before persistence.
 
+Generated itineraries now pass a deterministic feasibility gate after strict candidate and
+offer validation. The gate applies trusted arrival and final-day windows, boundary-day item
+limits, light/nearby category constraints, duplicate checks, and locked-item preservation.
+Safe repairs can move, replace, or remove unlocked items using only the strict candidate set;
+unrepairable output returns a reviewable failure and preserves the previous itinerary.
+
 Standalone itinerary generation uses a compact Gemini contract for production latency: Roamly retrieves/ranks candidates from Supabase, sends at most `ITINERARY_MAX_CANDIDATES` candidates within `ITINERARY_CONTEXT_BUDGET`, asks Gemini for only `{ candidateId, day, startTime, durationMinutes, reason }`, then enriches the validated IDs with database metadata on the server. Gemini cannot browse, query Supabase directly, or invent unsupported destinations.
 
 Completed itineraries support versioned day-by-day editing. Reorder, lock, notes, replacement, and day-regeneration writes use owner-scoped optimistic concurrency. Replacement and regeneration payloads accept IDs only; names, coordinates, categories, images, durations, and known prices are rebuilt from the current active destination candidate set before one atomic itinerary write. See `docs/itinerary-editor.md`.
 
 Successful itinerary edits now create bounded pre-mutation revisions with owner-scoped undo and explicit restore. The editor also renders validated map points through a provider-neutral Leaflet adapter with synchronized numbered markers, day-order lines, a reduced-motion-aware walkthrough, and resilient tile failure states. See `docs/itinerary-revisions-and-map.md`.
+
+The authenticated `/dashboard` route is Roamly Home. It provides local search across the three
+reviewed production destinations, a destination-level Leaflet map, synchronized destination
+selection, server-validated questionnaire preselection, deterministic active-trip readiness,
+and compact recent-trip resume actions. Unsupported searches do not create trips or invoke AI.
 
 ## Run Locally
 

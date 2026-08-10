@@ -1,7 +1,10 @@
 import type { PreferenceSet, TripTravelProfile } from '@prisma/client'
 import { describe, expect, it, vi } from 'vitest'
 
-import { buildTravelSelectionFingerprint } from '@/services/travel/persistence/travelSelectionFingerprint'
+import {
+  buildSelfArrivalSelectionFingerprint,
+  buildTravelSelectionFingerprint,
+} from '@/services/travel/persistence/travelSelectionFingerprint'
 import {
   TripTravelSelectionService,
   type SaveTravelSelectionInput,
@@ -38,7 +41,7 @@ const preferences: PreferenceSet = {
   updatedAt: trip.updatedAt,
 }
 
-const selection: SaveTravelSelectionInput = {
+const selection: Extract<SaveTravelSelectionInput, { arrivalMode?: 'flight' }> = {
   originAirportCode: 'KUL',
   destinationAirportCode: 'PQC',
   outboundDate: '2026-09-12',
@@ -58,16 +61,37 @@ const fingerprint = buildTravelSelectionFingerprint({
   ...selection,
 })
 
+const selfArrivalSelection: SaveTravelSelectionInput = {
+  arrivalMode: 'self_arrival',
+  tripStartDate: '2026-09-12',
+  tripEndDate: '2026-09-15',
+  expectedArrivalTime: '18:30',
+  expectedDepartureTime: '11:00',
+  travellers: 2,
+  rooms: 1,
+  currency: 'MYR',
+  selectedHotelId: 'hotel-1',
+  expectedVersion: 0,
+}
+
+const selfArrivalFingerprint = buildSelfArrivalSelectionFingerprint({
+  destination: preferences.destination!,
+  ...selfArrivalSelection,
+})
+
 function profile(overrides: Partial<TripTravelProfile> = {}): TripTravelProfile {
   return {
     id: 'profile-1',
     tripId: trip.id,
+    arrivalMode: 'FLIGHT',
     originCity: 'Kuala Lumpur',
     originCountry: 'Malaysia',
     originAirportCode: selection.originAirportCode,
     destinationAirportCode: selection.destinationAirportCode,
     departureDate: new Date(`${selection.outboundDate}T00:00:00.000Z`),
     returnDate: new Date(`${selection.returnDate}T00:00:00.000Z`),
+    expectedArrivalTime: null,
+    expectedDepartureTime: null,
     adults: selection.travellers,
     children: 0,
     infants: 0,
@@ -147,6 +171,28 @@ function trustedContext(): TrustedTravelBudgetContext {
   } as unknown as TrustedTravelBudgetContext
 }
 
+function selfArrivalContext() {
+  return {
+    fingerprint: selfArrivalFingerprint,
+    searchInputs: selfArrivalSelection,
+    flightSearch: null,
+    hotelSearch: trustedContext().hotelSearch,
+    selectedHotelOffer: trustedContext().selectedHotelOffer,
+    budgetSummary: {
+      currency: 'MYR',
+      flight: { status: 'NOT_INCLUDED', amount: null },
+    },
+    itineraryTravelContext: {
+      arrivalMode: 'self_arrival',
+      outboundFlight: null,
+      returnFlight: null,
+      hotel: { id: selfArrivalSelection.selectedHotelId },
+      dataStatus: 'mock',
+      planningPreview: { strictCandidateIds: true },
+    },
+  }
+}
+
 function setup(
   options: {
     currentProfile?: TripTravelProfile | null
@@ -160,6 +206,7 @@ function setup(
     .mockResolvedValue(options.currentProfile === undefined ? profile() : options.currentProfile)
   const updateMany = vi.fn().mockResolvedValue({ count: options.updateCount ?? 1 })
   const buildTrustedContext = vi.fn().mockResolvedValue(options.trusted ?? trustedContext())
+  const buildSelfArrivalContext = vi.fn().mockResolvedValue(selfArrivalContext())
   const retrieveDestinations = vi.fn().mockResolvedValue({
     cityId: 'city-1',
     candidates: [],
@@ -181,6 +228,7 @@ function setup(
     getTrip: vi.fn().mockResolvedValue(options.ownedTrip === undefined ? trip : options.ownedTrip),
     getPreferenceSet: vi.fn().mockResolvedValue(preferences),
     buildTrustedContext,
+    buildSelfArrivalContext: buildSelfArrivalContext as never,
     getTravelInterests: vi.fn().mockResolvedValue(['nature']),
     resolveCity: vi.fn().mockResolvedValue({
       id: 'city-1',
@@ -194,7 +242,14 @@ function setup(
     buildPlanningPreview,
     now: () => new Date('2026-08-06T02:00:00.000Z'),
   })
-  return { service, findUnique, updateMany, buildTrustedContext, retrieveDestinations }
+  return {
+    service,
+    findUnique,
+    updateMany,
+    buildTrustedContext,
+    buildSelfArrivalContext,
+    retrieveDestinations,
+  }
 }
 
 describe('TripTravelSelectionService', () => {
@@ -240,6 +295,74 @@ describe('TripTravelSelectionService', () => {
       selectedHotelId: selection.selectedHotelId,
     })
     expect(buildTrustedContext).toHaveBeenCalledTimes(1)
+  })
+
+  it('persists self-arrival selections without flight identifiers', async () => {
+    const { service, updateMany, buildTrustedContext, buildSelfArrivalContext } = setup({
+      currentProfile: profile({
+        arrivalMode: 'SELF_ARRIVAL',
+        selectedOutboundFlightId: null,
+        selectedReturnFlightId: null,
+      }),
+    })
+
+    const result = await service.save({
+      tripId: trip.id,
+      userId: trip.userId,
+      selection: selfArrivalSelection,
+    })
+
+    expect(result).toMatchObject({
+      state: 'valid',
+      arrivalMode: 'self_arrival',
+      selectedHotelId: selfArrivalSelection.selectedHotelId,
+      flightSearch: null,
+    })
+    expect(result).not.toHaveProperty('selectedOutboundFlightId')
+    expect(result).not.toHaveProperty('selectedReturnFlightId')
+    expect(buildTrustedContext).not.toHaveBeenCalled()
+    expect(buildSelfArrivalContext).toHaveBeenCalledTimes(1)
+    expect(updateMany).toHaveBeenCalledWith({
+      where: { tripId: trip.id, selectionVersion: 0 },
+      data: expect.objectContaining({
+        arrivalMode: 'SELF_ARRIVAL',
+        originAirportCode: null,
+        destinationAirportCode: null,
+        selectedOutboundFlightId: null,
+        selectedReturnFlightId: null,
+        selectedHotelId: selfArrivalSelection.selectedHotelId,
+        selectionFingerprint: selfArrivalFingerprint,
+      }),
+    })
+  })
+
+  it('restores self-arrival selections through hotel-only regeneration', async () => {
+    const reviewedAt = new Date('2026-08-06T01:00:00.000Z')
+    const { service, buildTrustedContext, buildSelfArrivalContext } = setup({
+      currentProfile: profile({
+        arrivalMode: 'SELF_ARRIVAL',
+        originAirportCode: null,
+        destinationAirportCode: null,
+        departureDate: new Date('2026-09-12T00:00:00.000Z'),
+        returnDate: new Date('2026-09-15T00:00:00.000Z'),
+        expectedArrivalTime: '18:30',
+        expectedDepartureTime: '11:00',
+        selectedOutboundFlightId: null,
+        selectedReturnFlightId: null,
+        selectedHotelId: 'hotel-1',
+        selectionFingerprint: selfArrivalFingerprint,
+        selectionReviewedAt: reviewedAt,
+      }),
+    })
+
+    await expect(service.get({ tripId: trip.id, userId: trip.userId })).resolves.toMatchObject({
+      state: 'valid',
+      arrivalMode: 'self_arrival',
+      flightSearch: null,
+      selectedHotelId: 'hotel-1',
+    })
+    expect(buildTrustedContext).not.toHaveBeenCalled()
+    expect(buildSelfArrivalContext).toHaveBeenCalledTimes(1)
   })
 
   it.each([

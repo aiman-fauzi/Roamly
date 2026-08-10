@@ -24,7 +24,13 @@ export function TripCostSummary({ estimate, budgetSummary, costSummary }: TripCo
   const summary = costSummary ?? budgetSummary?.costSummary
   if (summary) {
     const rows = [
-      ['Flights', summary.flights.amount, 'Selected sample round trip'],
+      [
+        'Flights',
+        summary.flights.amount,
+        summary.flights.status === 'not_included'
+          ? 'Self-arranged transport'
+          : 'Selected sample round trip',
+      ],
       ['Hotel', summary.hotel.amount, 'Complete stay'],
       ['Food', summary.food.amount, 'Per traveller estimate'],
       ['Local transport', summary.localTransport.amount, 'Per traveller estimate'],
@@ -52,9 +58,11 @@ export function TripCostSummary({ estimate, budgetSummary, costSummary }: TripCo
                 <span className="block text-xs text-neutral-600">{helper}</span>
               </dt>
               <dd className="text-right font-medium text-neutral-900">
-                {label === 'Attractions'
-                  ? moneyAmount(value, 'Not yet estimated')
-                  : moneyAmount(value)}
+                {label === 'Flights' && summary.flights.status === 'not_included'
+                  ? 'Not included'
+                  : label === 'Attractions'
+                    ? moneyAmount(value, 'Not yet estimated')
+                    : moneyAmount(value)}
               </dd>
             </div>
           ))}

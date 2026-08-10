@@ -21,7 +21,10 @@
   line-height: 1;
   position: relative;
   transform: rotate(-45deg);
-  transition: opacity 160ms ease, transform 160ms ease, box-shadow 160ms ease;
+  transition:
+    opacity 160ms ease,
+    transform 160ms ease,
+    box-shadow 160ms ease;
   width: 38px;
 }
 
@@ -59,7 +62,10 @@
 }
 
 .roamly-map-marker-shell.is-selected .roamly-map-marker {
-  box-shadow: 0 0 0 5px rgba(255, 255, 255, 0.92), 0 0 0 8px var(--marker-color), 0 8px 20px rgba(24, 23, 19, 0.28);
+  box-shadow:
+    0 0 0 5px rgba(255, 255, 255, 0.92),
+    0 0 0 8px var(--marker-color),
+    0 8px 20px rgba(24, 23, 19, 0.28);
   transform: rotate(-45deg) scale(1.14);
 }
 
@@ -67,8 +73,50 @@
   box-shadow: none;
 }
 
+.roamly-destination-marker-shell {
+  background: transparent;
+  border: 0;
+}
+
+.roamly-destination-marker {
+  align-items: center;
+  background: #ffffff;
+  border: 3px solid #168c7b;
+  border-radius: 999px 999px 999px 4px;
+  box-shadow: 0 7px 18px rgba(18, 44, 55, 0.24);
+  color: #134e4a;
+  display: flex;
+  height: 42px;
+  justify-content: center;
+  transform: rotate(-45deg);
+  transition:
+    box-shadow 180ms ease,
+    transform 180ms ease;
+  width: 42px;
+}
+
+.roamly-destination-marker strong {
+  font-size: 10px;
+  letter-spacing: 0;
+  transform: rotate(45deg);
+}
+
+.roamly-destination-marker-shell.is-selected .roamly-destination-marker {
+  background: #181713;
+  border-color: #ffffff;
+  box-shadow:
+    0 0 0 5px #168c7b,
+    0 9px 22px rgba(18, 44, 55, 0.32);
+  color: #ffffff;
+  transform: rotate(-45deg) scale(1.12);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .roamly-map-marker {
+    transition: none;
+  }
+
+  .roamly-destination-marker {
     transition: none;
   }
 }
@@ -98,7 +146,7 @@
   }
 
   body {
-    @apply bg-neutral-50 text-neutral-900 font-sans antialiased;
+    @apply bg-neutral-50 font-sans text-neutral-900 antialiased;
     min-height: 100vh;
     font-size: 1rem;
     line-height: 1.5;
@@ -138,4 +186,3 @@
     text-wrap: balance;
   }
 }
-

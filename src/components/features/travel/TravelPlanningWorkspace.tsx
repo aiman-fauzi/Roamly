@@ -40,16 +40,19 @@ interface PlanResponse {
     message?: string
   }
   itineraryTravelContext?: ItineraryTravelContext
-  flightSearch?: FlightSearchResult
+  flightSearch?: FlightSearchResult | null
   hotelSearch?: HotelSearchResult
   budgetSummary?: TripBudgetSummary
 }
 
 interface TravelForm {
+  arrivalMode: 'flight' | 'self_arrival'
   originAirportCode: string
   destinationAirportCode: string
   departureDate: string
   returnDate: string
+  expectedArrivalTime: string
+  expectedDepartureTime: string
   adults: number
   rooms: number
   cabinClass: 'ECONOMY' | 'PREMIUM_ECONOMY' | 'BUSINESS' | 'FIRST'
@@ -63,17 +66,23 @@ function addDays(date: string, days: number): string {
 }
 
 function destinationAirport(destination?: string | null): string {
-  return destination?.toLowerCase().includes('phu quoc') ? 'PQC' : 'PQC'
+  const normalized = destination?.trim().toLowerCase() ?? ''
+  if (normalized.includes('bangkok')) return 'BKK'
+  if (normalized.includes('kuala lumpur')) return 'KUL'
+  return 'PQC'
 }
 
 function initialForm(trip: TripWithPreferences): TravelForm {
   const departureDate = '2026-09-12'
   const durationDays = Math.max(1, trip.preferenceSet?.durationDays ?? 4)
   return {
+    arrivalMode: 'flight',
     originAirportCode: 'KUL',
     destinationAirportCode: destinationAirport(trip.preferenceSet?.destination),
     departureDate,
     returnDate: addDays(departureDate, Math.max(1, durationDays) - 1),
+    expectedArrivalTime: '15:00',
+    expectedDepartureTime: '12:00',
     adults: Math.max(1, trip.preferenceSet?.groupSize ?? 2),
     rooms: 1,
     cabinClass: 'ECONOMY',
@@ -82,11 +91,29 @@ function initialForm(trip: TripWithPreferences): TravelForm {
 }
 
 function formFromSearchInputs(input: TravelSelectionSearchInputs): TravelForm {
+  if (input.arrivalMode === 'self_arrival') {
+    return {
+      arrivalMode: 'self_arrival',
+      originAirportCode: 'KUL',
+      destinationAirportCode: '',
+      departureDate: input.tripStartDate,
+      returnDate: input.tripEndDate,
+      expectedArrivalTime: input.expectedArrivalTime ?? '15:00',
+      expectedDepartureTime: input.expectedDepartureTime ?? '12:00',
+      adults: input.travellers,
+      rooms: input.rooms,
+      cabinClass: 'ECONOMY',
+      currency: input.currency,
+    }
+  }
   return {
+    arrivalMode: 'flight',
     originAirportCode: input.originAirportCode,
     destinationAirportCode: input.destinationAirportCode,
     departureDate: input.outboundDate,
     returnDate: input.returnDate,
+    expectedArrivalTime: '15:00',
+    expectedDepartureTime: '12:00',
     adults: input.travellers,
     rooms: input.rooms,
     cabinClass: input.cabinClass,
@@ -203,8 +230,8 @@ export function TravelPlanningWorkspace({ trip, onComplete }: TravelPlanningWork
         if (isValidSelection(selection)) {
           setFlightSearch(selection.flightSearch)
           setHotelSearch(selection.hotelSearch)
-          setSelectedOutboundFlightId(selection.selectedOutboundFlightId)
-          setSelectedReturnFlightId(selection.selectedReturnFlightId)
+          setSelectedOutboundFlightId(selection.selectedOutboundFlightId ?? null)
+          setSelectedReturnFlightId(selection.selectedReturnFlightId ?? null)
           setSelectedHotelId(selection.selectedHotelId)
           setBudgetSummary(selection.budgetSummary)
           setTravelContext(selection.itineraryTravelContext)
@@ -324,31 +351,60 @@ export function TravelPlanningWorkspace({ trip, onComplete }: TravelPlanningWork
     setError(null)
     setGenerationStatus(null)
     try {
-      const requestBody = {
-        ...form,
+      const commonProfile = {
+        arrivalMode: form.arrivalMode,
+        departureDate: form.departureDate,
+        returnDate: form.returnDate,
+        tripStartDate: form.departureDate,
+        tripEndDate: form.returnDate,
+        expectedArrivalTime: form.arrivalMode === 'self_arrival' ? form.expectedArrivalTime : null,
+        expectedDepartureTime:
+          form.arrivalMode === 'self_arrival' ? form.expectedDepartureTime : null,
+        adults: form.adults,
+        rooms: form.rooms,
+        currency: form.currency,
         children: 0,
         infants: 0,
-        checkInDate: form.departureDate,
-        checkOutDate: form.returnDate,
-        refreshOffers: true,
       }
-      const [flightResponse, hotelResponse] = await Promise.all([
-        fetch(API.tripFlights(trip.id), {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(requestBody),
-        }),
-        fetch(API.tripHotels(trip.id), {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(requestBody),
-        }),
-      ])
+      const profileBody =
+        form.arrivalMode === 'self_arrival'
+          ? commonProfile
+          : {
+              ...commonProfile,
+              originAirportCode: form.originAirportCode,
+              destinationAirportCode: form.destinationAirportCode,
+              cabinClass: form.cabinClass,
+            }
+      const profileResponse = await fetch(API.tripTravelProfile(trip.id), {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(profileBody),
+      })
+      const profileData = await readResponseJson(profileResponse)
+      if (!profileResponse.ok) {
+        setError(parseError(profileData, 'Unable to update trip travel details.'))
+        return
+      }
+
+      const hotelPromise = fetch(API.tripHotels(trip.id), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refreshOffers: true }),
+      })
+      const flightPromise =
+        form.arrivalMode === 'flight'
+          ? fetch(API.tripFlights(trip.id), {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ refreshOffers: true }),
+            })
+          : Promise.resolve(null)
+      const [flightResponse, hotelResponse] = await Promise.all([flightPromise, hotelPromise])
       const [flightData, hotelData] = await Promise.all([
-        readResponseJson(flightResponse),
+        flightResponse ? readResponseJson(flightResponse) : Promise.resolve(null),
         readResponseJson(hotelResponse),
       ])
-      if (!flightResponse.ok) {
+      if (flightResponse && !flightResponse.ok) {
         setError(parseError(flightData, 'Unable to search sample flights.'))
         return
       }
@@ -357,12 +413,12 @@ export function TravelPlanningWorkspace({ trip, onComplete }: TravelPlanningWork
         return
       }
 
-      const flights = flightData as FlightSearchResult
+      const flights = flightResponse ? (flightData as FlightSearchResult) : null
       const hotels = hotelData as HotelSearchResult
       setFlightSearch(flights)
       setHotelSearch(hotels)
-      setSelectedOutboundFlightId(flights.offers[0]?.mockFlightPair?.outboundFlightId ?? null)
-      setSelectedReturnFlightId(flights.offers[0]?.mockFlightPair?.returnFlightId ?? null)
+      setSelectedOutboundFlightId(flights?.offers[0]?.mockFlightPair?.outboundFlightId ?? null)
+      setSelectedReturnFlightId(flights?.offers[0]?.mockFlightPair?.returnFlightId ?? null)
       setSelectedHotelId(hotels.offers[0]?.mockHotel?.hotelId ?? null)
       invalidateReviewedPlan(selectionVersion > 0)
     } finally {
@@ -371,7 +427,11 @@ export function TravelPlanningWorkspace({ trip, onComplete }: TravelPlanningWork
   }
 
   async function reviewBudget() {
-    if (!selectedOutboundFlightId || !selectedReturnFlightId || !selectedHotelId) {
+    if (!selectedHotelId) {
+      setError('Select one hotel first.')
+      return
+    }
+    if (form.arrivalMode === 'flight' && (!selectedOutboundFlightId || !selectedReturnFlightId)) {
       setError('Select one outbound flight, one return flight, and one hotel first.')
       return
     }
@@ -379,23 +439,39 @@ export function TravelPlanningWorkspace({ trip, onComplete }: TravelPlanningWork
     setIsEstimating(true)
     setError(null)
     try {
+      const requestBody =
+        form.arrivalMode === 'self_arrival'
+          ? {
+              arrivalMode: 'self_arrival' as const,
+              tripStartDate: form.departureDate,
+              tripEndDate: form.returnDate,
+              expectedArrivalTime: form.expectedArrivalTime,
+              expectedDepartureTime: form.expectedDepartureTime,
+              travellers: form.adults,
+              rooms: form.rooms,
+              currency: form.currency,
+              selectedHotelId,
+              expectedVersion: selectionVersion,
+            }
+          : {
+              arrivalMode: 'flight' as const,
+              originAirportCode: form.originAirportCode,
+              destinationAirportCode: form.destinationAirportCode,
+              outboundDate: form.departureDate,
+              returnDate: form.returnDate,
+              travellers: form.adults,
+              rooms: form.rooms,
+              cabinClass: form.cabinClass,
+              currency: form.currency,
+              selectedOutboundFlightId,
+              selectedReturnFlightId,
+              selectedHotelId,
+              expectedVersion: selectionVersion,
+            }
       const response = await fetch(API.tripTravelSelection(trip.id), {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          originAirportCode: form.originAirportCode,
-          destinationAirportCode: form.destinationAirportCode,
-          outboundDate: form.departureDate,
-          returnDate: form.returnDate,
-          travellers: form.adults,
-          rooms: form.rooms,
-          cabinClass: form.cabinClass,
-          currency: form.currency,
-          selectedOutboundFlightId,
-          selectedReturnFlightId,
-          selectedHotelId,
-          expectedVersion: selectionVersion,
-        }),
+        body: JSON.stringify(requestBody),
       })
       const data = (await readResponseJson(response)) as
         | TravelSelectionResponse
@@ -464,8 +540,12 @@ export function TravelPlanningWorkspace({ trip, onComplete }: TravelPlanningWork
   }
 
   async function generatePlan() {
-    if (!selectedFlightOfferId || !selectedHotelOfferId) {
-      setError('Select one outbound flight, one return flight, and one hotel first.')
+    if (!selectedHotelOfferId || (form.arrivalMode === 'flight' && !selectedFlightOfferId)) {
+      setError(
+        form.arrivalMode === 'self_arrival'
+          ? 'Select one hotel first.'
+          : 'Select one outbound flight, one return flight, and one hotel first.'
+      )
       return
     }
     if (!budgetSummary) {
@@ -480,12 +560,27 @@ export function TravelPlanningWorkspace({ trip, onComplete }: TravelPlanningWork
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          ...form,
+          arrivalMode: form.arrivalMode,
+          originAirportCode: form.arrivalMode === 'flight' ? form.originAirportCode : undefined,
+          destinationAirportCode:
+            form.arrivalMode === 'flight' ? form.destinationAirportCode : undefined,
+          departureDate: form.departureDate,
+          returnDate: form.returnDate,
+          tripStartDate: form.departureDate,
+          tripEndDate: form.returnDate,
+          expectedArrivalTime:
+            form.arrivalMode === 'self_arrival' ? form.expectedArrivalTime : undefined,
+          expectedDepartureTime:
+            form.arrivalMode === 'self_arrival' ? form.expectedDepartureTime : undefined,
+          adults: form.adults,
+          rooms: form.rooms,
+          cabinClass: form.arrivalMode === 'flight' ? form.cabinClass : undefined,
+          currency: form.currency,
           children: 0,
           infants: 0,
           checkInDate: form.departureDate,
           checkOutDate: form.returnDate,
-          selectedFlightOfferId,
+          selectedFlightOfferId: form.arrivalMode === 'flight' ? selectedFlightOfferId : undefined,
           selectedHotelOfferId,
           persist: true,
           maxCandidates: 12,
@@ -534,31 +629,76 @@ export function TravelPlanningWorkspace({ trip, onComplete }: TravelPlanningWork
         </div>
         <MockDataNotice />
 
+        <div>
+          <span className="text-sm font-medium text-neutral-800">How are you arriving?</span>
+          <div
+            className="mt-2 inline-flex w-full rounded-md border border-neutral-200 bg-neutral-50 p-1 sm:w-auto"
+            role="group"
+            aria-label="Arrival mode"
+          >
+            <button
+              type="button"
+              className={`min-h-10 flex-1 rounded px-4 text-sm font-semibold transition-colors sm:flex-none ${
+                form.arrivalMode === 'flight'
+                  ? 'text-atlas-800 bg-white shadow-sm'
+                  : 'text-neutral-600 hover:text-neutral-900'
+              }`}
+              aria-pressed={form.arrivalMode === 'flight'}
+              onClick={() => updateForm('arrivalMode', 'flight')}
+            >
+              Flight
+            </button>
+            <button
+              type="button"
+              className={`min-h-10 flex-1 rounded px-4 text-sm font-semibold transition-colors sm:flex-none ${
+                form.arrivalMode === 'self_arrival'
+                  ? 'text-atlas-800 bg-white shadow-sm'
+                  : 'text-neutral-600 hover:text-neutral-900'
+              }`}
+              aria-pressed={form.arrivalMode === 'self_arrival'}
+              onClick={() => updateForm('arrivalMode', 'self_arrival')}
+            >
+              I&apos;m arranging my own transport
+            </button>
+          </div>
+        </div>
+
+        {form.arrivalMode === 'self_arrival' && (
+          <p className="text-atlas-900 rounded-md border border-atlas-100 bg-atlas-50 px-3 py-2 text-sm">
+            You&apos;re arranging your own transport. Flights will not be searched or included in
+            the estimate.
+          </p>
+        )}
+
         <div className="grid gap-3 md:grid-cols-4">
+          {form.arrivalMode === 'flight' && (
+            <>
+              <label className="text-sm font-medium text-neutral-800">
+                Origin airport
+                <input
+                  className="mt-1 w-full rounded-md border border-neutral-200 px-3 py-2 uppercase"
+                  value={form.originAirportCode}
+                  maxLength={3}
+                  onChange={(event) =>
+                    updateForm('originAirportCode', event.target.value.toUpperCase())
+                  }
+                />
+              </label>
+              <label className="text-sm font-medium text-neutral-800">
+                Destination airport
+                <input
+                  className="mt-1 w-full rounded-md border border-neutral-200 px-3 py-2 uppercase"
+                  value={form.destinationAirportCode}
+                  maxLength={3}
+                  onChange={(event) =>
+                    updateForm('destinationAirportCode', event.target.value.toUpperCase())
+                  }
+                />
+              </label>
+            </>
+          )}
           <label className="text-sm font-medium text-neutral-800">
-            Origin
-            <input
-              className="mt-1 w-full rounded-md border border-neutral-200 px-3 py-2 uppercase"
-              value={form.originAirportCode}
-              maxLength={3}
-              onChange={(event) =>
-                updateForm('originAirportCode', event.target.value.toUpperCase())
-              }
-            />
-          </label>
-          <label className="text-sm font-medium text-neutral-800">
-            Destination
-            <input
-              className="mt-1 w-full rounded-md border border-neutral-200 px-3 py-2 uppercase"
-              value={form.destinationAirportCode}
-              maxLength={3}
-              onChange={(event) =>
-                updateForm('destinationAirportCode', event.target.value.toUpperCase())
-              }
-            />
-          </label>
-          <label className="text-sm font-medium text-neutral-800">
-            Depart
+            Trip starts
             <input
               type="date"
               className="mt-1 w-full rounded-md border border-neutral-200 px-3 py-2"
@@ -567,7 +707,7 @@ export function TravelPlanningWorkspace({ trip, onComplete }: TravelPlanningWork
             />
           </label>
           <label className="text-sm font-medium text-neutral-800">
-            Return
+            Trip ends
             <input
               type="date"
               className="mt-1 w-full rounded-md border border-neutral-200 px-3 py-2"
@@ -597,21 +737,44 @@ export function TravelPlanningWorkspace({ trip, onComplete }: TravelPlanningWork
               onChange={(event) => updateForm('rooms', Number(event.target.value))}
             />
           </label>
-          <label className="text-sm font-medium text-neutral-800">
-            Cabin
-            <select
-              className="mt-1 w-full rounded-md border border-neutral-200 px-3 py-2"
-              value={form.cabinClass}
-              onChange={(event) =>
-                updateForm('cabinClass', event.target.value as TravelForm['cabinClass'])
-              }
-            >
-              <option value="ECONOMY">Economy</option>
-              <option value="PREMIUM_ECONOMY">Premium economy</option>
-              <option value="BUSINESS">Business</option>
-              <option value="FIRST">First</option>
-            </select>
-          </label>
+          {form.arrivalMode === 'flight' ? (
+            <label className="text-sm font-medium text-neutral-800">
+              Cabin
+              <select
+                className="mt-1 w-full rounded-md border border-neutral-200 px-3 py-2"
+                value={form.cabinClass}
+                onChange={(event) =>
+                  updateForm('cabinClass', event.target.value as TravelForm['cabinClass'])
+                }
+              >
+                <option value="ECONOMY">Economy</option>
+                <option value="PREMIUM_ECONOMY">Premium economy</option>
+                <option value="BUSINESS">Business</option>
+                <option value="FIRST">First</option>
+              </select>
+            </label>
+          ) : (
+            <>
+              <label className="text-sm font-medium text-neutral-800">
+                Expected arrival
+                <input
+                  type="time"
+                  className="mt-1 w-full rounded-md border border-neutral-200 px-3 py-2"
+                  value={form.expectedArrivalTime}
+                  onChange={(event) => updateForm('expectedArrivalTime', event.target.value)}
+                />
+              </label>
+              <label className="text-sm font-medium text-neutral-800">
+                Expected departure
+                <input
+                  type="time"
+                  className="mt-1 w-full rounded-md border border-neutral-200 px-3 py-2"
+                  value={form.expectedDepartureTime}
+                  onChange={(event) => updateForm('expectedDepartureTime', event.target.value)}
+                />
+              </label>
+            </>
+          )}
           <label className="text-sm font-medium text-neutral-800">
             Currency
             <input
@@ -625,14 +788,16 @@ export function TravelPlanningWorkspace({ trip, onComplete }: TravelPlanningWork
 
         <div className="flex flex-col gap-3 sm:flex-row">
           <Button onClick={searchTravel} isLoading={isSearching} loadingLabel="Searching...">
-            Search sample travel
+            {form.arrivalMode === 'self_arrival' ? 'Search sample hotels' : 'Search sample travel'}
           </Button>
           <Button
             variant="outline"
             onClick={reviewBudget}
             isLoading={isEstimating}
             loadingLabel="Estimating..."
-            disabled={!selectedFlightOfferId || !selectedHotelOfferId}
+            disabled={
+              !selectedHotelOfferId || (form.arrivalMode === 'flight' && !selectedFlightOfferId)
+            }
           >
             Review estimated budget
           </Button>

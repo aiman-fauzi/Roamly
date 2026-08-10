@@ -44,18 +44,26 @@ export async function POST(request: Request, { params }: RouteContext) {
       userId: guard.userId,
       overrides: parsed.data,
     })
+    if (!flightRequest) {
+      return err('Flights are not required for a self-arrival trip.', 'FLIGHT_NOT_REQUIRED', 409)
+    }
     const result = await createDefaultTravelOfferService().searchFlights(flightRequest, {
       refresh: parsed.data.refreshOffers,
     })
     if (result.status !== 'SUCCESS' && result.status !== 'NO_RESULTS') {
-      return err('Flight offers are unavailable for this search.', `FLIGHT_${result.status}`, offerStatusCode(result.status), {
-        provider: result.provider,
-        status: result.status,
-        cacheStatus: result.cacheStatus,
-        fetchedAt: result.fetchedAt,
-        expiresAt: result.expiresAt,
-        warning: result.warning,
-      })
+      return err(
+        'Flight offers are unavailable for this search.',
+        `FLIGHT_${result.status}`,
+        offerStatusCode(result.status),
+        {
+          provider: result.provider,
+          status: result.status,
+          cacheStatus: result.cacheStatus,
+          fetchedAt: result.fetchedAt,
+          expiresAt: result.expiresAt,
+          warning: result.warning,
+        }
+      )
     }
 
     return NextResponse.json(result)

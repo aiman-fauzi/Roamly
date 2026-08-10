@@ -4,6 +4,7 @@ import type { FlightOffer, HotelOffer } from '@/services/travel/offers/types'
 import { rankCandidatesForHotelArea } from '@/services/travel/planning/hotelAreaInfluence'
 import { createMockTripTravelSelection } from '@/services/travel/planning/mockTravelSelection'
 import {
+  buildSelfArrivalTimingConstraints,
   buildTravelTimingConstraints,
   type TravelTimingConstraints,
 } from '@/services/travel/planning/travelTiming'
@@ -40,8 +41,9 @@ export interface PlanningPreviewCandidate {
 }
 
 export interface ItineraryTravelContext {
-  outboundFlight: NonNullable<FlightOffer['mockFlightPair']>['outbound']
-  returnFlight: NonNullable<FlightOffer['mockFlightPair']>['return']
+  arrivalMode: 'flight' | 'self_arrival'
+  outboundFlight: NonNullable<FlightOffer['mockFlightPair']>['outbound'] | null
+  returnFlight: NonNullable<FlightOffer['mockFlightPair']>['return'] | null
   hotel: NonNullable<HotelOffer['mockHotel']>['option']
   arrivalTiming: {
     arrivalAt: string
@@ -51,7 +53,7 @@ export interface ItineraryTravelContext {
   departureTiming: {
     departureAt: string
     latestHotelDeparture: string
-    recommendation: 'no_activity' | 'nearby_morning_activity' | 'half_day'
+    recommendation: 'no_activity' | 'nearby_morning_activity' | 'half_day' | 'normal_day'
   }
   hotelArea: PlanningAreaGroup
   hotelCoordinates: {
@@ -184,6 +186,7 @@ function arrivalRecommendation(
   timing: TravelTimingConstraints
 ): ItineraryTravelContext['arrivalTiming']['recommendation'] {
   if (!timing.dayOne.usableStartAt) return 'arrival_only'
+  if (timing.dayOne.recommendation === 'arrival_only') return 'arrival_only'
   if (timing.dayOne.recommendation === 'light_nearby_evening') return 'light_evening'
   if (timing.dayOne.recommendation === 'half_day_nearby') return 'half_day'
   return 'normal_day'
@@ -197,6 +200,7 @@ function departureRecommendation(
   if (timing.finalDay.recommendation === 'nearby_morning_activity') {
     return 'nearby_morning_activity'
   }
+  if (timing.finalDay.recommendation === 'normal_day') return 'normal_day'
   return 'half_day'
 }
 
@@ -252,7 +256,7 @@ function finalDayCandidates(
   timing: TravelTimingConstraints,
   hotelArea: PlanningAreaGroup
 ) {
-  const constrained = timing.finalDay.recommendation !== 'normal_morning'
+  const constrained = timing.finalDay.recommendation !== 'normal_day'
   return candidates
     .filter((candidate) => {
       const categories = new Set(candidate.categories)
@@ -311,6 +315,7 @@ export function buildItineraryTravelContext(input: {
     .slice(0, 12)
 
   return {
+    arrivalMode: 'flight',
     outboundFlight: flightPair.outbound,
     returnFlight: flightPair.return,
     hotel: hotel.option,
@@ -322,6 +327,62 @@ export function buildItineraryTravelContext(input: {
     departureTiming: {
       departureAt: flightPair.return.departureAt,
       latestHotelDeparture: timing.finalDay.latestHotelDepartureAt ?? flightPair.return.departureAt,
+      recommendation: departureRecommendation(timing),
+    },
+    hotelArea,
+    hotelCoordinates: {
+      latitude: hotel.option.latitude,
+      longitude: hotel.option.longitude,
+    },
+    timing,
+    budget: requireCostSummary(input.budgetSummary),
+    planningPreview: {
+      status: 'planning_preview',
+      strictCandidateIds: rankedRecommendations.every((candidate) =>
+        /^ATTRACTION:[0-9a-f-]{36}$/i.test(candidate.candidateId)
+      ),
+      rankedRecommendations,
+      arrivalDayRecommendations: arrivalCandidates(rankedRecommendations, timing, hotelArea),
+      fullDayCandidateGroups: groupCandidates(rankedRecommendations),
+      finalDayRecommendations: finalDayCandidates(rankedRecommendations, timing, hotelArea),
+    },
+    dataStatus: 'mock',
+  }
+}
+
+export function buildSelfArrivalTravelContext(input: {
+  selectedHotelOffer: HotelOffer
+  budgetSummary: TripBudgetSummary
+  tripStartDate: string
+  tripEndDate: string
+  expectedArrivalTime?: string | null
+  expectedDepartureTime?: string | null
+  destinationCandidates: RankedDestinationCandidate[]
+}): ItineraryTravelContext {
+  const hotel = input.selectedHotelOffer.mockHotel
+  if (!hotel) throw new Error('Trusted mock hotel metadata is required for self-arrival planning.')
+  const timing = buildSelfArrivalTimingConstraints(input)
+  const hotelArea = hotelAreaGroup(hotel.area)
+  const rankedRecommendations = rankCandidatesForHotelArea(
+    input.destinationCandidates.filter((candidate) => candidate.entityType === 'ATTRACTION'),
+    hotel.area
+  )
+    .map((candidate) => toPreviewCandidate(candidate, hotel.area))
+    .slice(0, 12)
+
+  return {
+    arrivalMode: 'self_arrival',
+    outboundFlight: null,
+    returnFlight: null,
+    hotel: hotel.option,
+    arrivalTiming: {
+      arrivalAt: timing.dayOne.arrivalAt!,
+      usableDayStart: timing.dayOne.usableStartAt!,
+      recommendation: arrivalRecommendation(timing),
+    },
+    departureTiming: {
+      departureAt: timing.finalDay.departureAt!,
+      latestHotelDeparture: timing.finalDay.latestHotelDepartureAt!,
       recommendation: departureRecommendation(timing),
     },
     hotelArea,

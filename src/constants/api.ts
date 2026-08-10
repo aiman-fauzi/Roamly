@@ -8,6 +8,7 @@ export const API = {
   AVATAR: '/api/avatar',
   TRIPS: '/api/trips',
   AUTH_CALLBACK: '/api/auth/callback',
+  HOME_OBSERVABILITY: '/api/observability/home',
 
   // Dynamic helpers
   trip: (tripId: string) => `/api/trips/${tripId}`,
