@@ -591,6 +591,7 @@ model DestinationTag {
 
 model DestinationImage {
   id             String    @id @default(uuid())
+  curationKey    String?   @unique @db.VarChar(160)
   countryId      String?
   cityId         String?
   attractionId   String?
@@ -606,10 +607,15 @@ model DestinationImage {
   sourceUrl      String?
   pageUrl        String?
   author         String?   @db.VarChar(255)
+  authorUrl      String?
   licenseName    String?   @db.VarChar(120)
   licenseUrl     String?
+  width          Int?
+  height         Int?
   sortOrder      Int       @default(0)
   isPrimary      Boolean   @default(false)
+  isVerified     Boolean   @default(false)
+  verifiedAt     DateTime?
   deletedAt      DateTime?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
@@ -628,6 +634,7 @@ model DestinationImage {
   @@index([hotelId])
   @@index([activityId])
   @@index([isPrimary])
+  @@index([cityId, isVerified, sortOrder])
   @@index([deletedAt])
   @@map("destination_images")
 }

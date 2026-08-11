@@ -20,6 +20,7 @@ import { ItineraryTimeline } from '@/components/features/itinerary/ItineraryTime
 import { TravelContextSummary } from '@/components/features/travel/TravelContextSummary'
 import { Button } from '@/components/ui/Button'
 import { API } from '@/constants/api'
+import type { DestinationVisual } from '@/services/destinations/destinationVisualService'
 import type { ItineraryTravelContext } from '@/services/travel/planning/liveTravelContext'
 import type { ApiErrorResponse } from '@/types/api'
 import type {
@@ -35,8 +36,8 @@ import type {
 interface ItineraryEditorProps {
   tripId: string
   destination?: string | null
+  destinationVisual?: DestinationVisual | null
 }
-
 interface ItemPosition {
   itemId: string
   dayNumber: number
@@ -245,7 +246,11 @@ function ReplacementDialog({
   )
 }
 
-export function ItineraryEditor({ tripId, destination }: ItineraryEditorProps) {
+export function ItineraryEditor({
+  tripId,
+  destination,
+  destinationVisual,
+}: ItineraryEditorProps) {
   const [document, setDocument] = useState<ItineraryEditorDocument | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [saveState, setSaveState] = useState<SaveState>('idle')
@@ -584,7 +589,11 @@ export function ItineraryEditor({ tripId, destination }: ItineraryEditorProps) {
   return (
     <div className="space-y-7">
       <StatusBar state={saveState} message={saveMessage} onReload={() => void load()} onRetry={lastAction} />
-      <ItineraryHeader itinerary={document.itinerary} destination={destination} />
+      <ItineraryHeader
+        itinerary={document.itinerary}
+        destination={destination}
+        destinationVisual={destinationVisual}
+      />
       {travelContext && <TravelContextSummary context={travelContext} />}
       <ItineraryTimeline roadmap={document.itinerary.roadmap} />
       <div className="flex flex-wrap items-center justify-between gap-3 border-y border-neutral-200 py-3">

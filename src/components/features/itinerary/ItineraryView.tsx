@@ -166,6 +166,10 @@ export function ItineraryView({ tripId }: ItineraryViewProps) {
   }
 
   return (
-    <ItineraryEditor tripId={tripId} destination={trip?.preferenceSet?.destination} />
+    <ItineraryEditor
+      tripId={tripId}
+      destination={trip?.preferenceSet?.destination}
+      destinationVisual={trip?.destinationVisual}
+    />
   )
 }

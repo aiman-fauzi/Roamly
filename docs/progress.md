@@ -2,7 +2,7 @@
 
 > **Project:** Roamly - AI-Powered Travel Planning SaaS
 > **Tagline:** Plan Less. Explore More.
-> **Last Updated:** 2026-08-10
+> **Last Updated:** 2026-08-11
 > **Stack:** Next.js 16, TypeScript, Tailwind CSS, Supabase, Prisma, Google Gemini
 
 ---
@@ -22,6 +22,14 @@
 ---
 
 ## Completed In This Pass
+
+### Destination Visual Pass
+
+- Added a deterministic, reviewed city-level visual catalog for Bangkok, Kuala Lumpur, and Phu Quoc: three Wikimedia Commons files per destination with exact file page, creator, licence, attribution, source identifier, dimensions, display order, and verification date.
+- Added additive-only `DestinationImage` curation metadata (`curationKey`, creator profile URL, dimensions, verification state/date), a unique curation key, and a city/review/order index. Existing attraction images and destination provenance are not replaced.
+- Added an idempotent `npm run destinations:visuals:curate` workflow that validates the fixed manifest, requires active city/country records, rejects unsupported or unverified metadata, and prevents duplicates by curation key and source identity.
+- Added active-record-only reviewed visual retrieval to Home, synchronized Home search/map previews, recent-trip thumbnails, travel-planning context, and itinerary headers. Failed/missing images preserve a fixed-size accessible fallback and do not block travel planning.
+- Added source, curation, retrieval, rendering, attribution, broken-image fallback, search-selection, and map-selection coverage. Provider policy and safe operational instructions are recorded in `docs/destination-visual-pass.md`.
 
 ### Itinerary Feasibility, Self-Arrival, and Home Discovery
 

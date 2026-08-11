@@ -36,6 +36,7 @@ export class DestinationSourceRegistryError extends Error {
 }
 
 const REVIEWED_AT = new Date('2026-08-06T00:00:00.000Z')
+const WIKIMEDIA_COMMONS_REVIEWED_AT = new Date('2026-08-11T00:00:00.000Z')
 
 const SOURCE_DEFINITIONS: DestinationSourceDefinition[] = [
   {
@@ -86,8 +87,8 @@ const SOURCE_DEFINITIONS: DestinationSourceDefinition[] = [
     attributionRequired: true,
     commercialReuseAllowed: null,
     derivativeUseAllowed: null,
-    robotsPolicyCheckedAt: REVIEWED_AT,
-    termsCheckedAt: REVIEWED_AT,
+    robotsPolicyCheckedAt: WIKIMEDIA_COMMONS_REVIEWED_AT,
+    termsCheckedAt: WIKIMEDIA_COMMONS_REVIEWED_AT,
     rateLimitPerSecond: 0.5,
     notes:
       'Accept only files whose API metadata reports a free/reusable licence and complete attribution fields.',

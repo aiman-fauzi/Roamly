@@ -8,6 +8,7 @@ import { MockDataNotice } from './MockDataBadge'
 import { TravelContextSummary } from './TravelContextSummary'
 import { TripCostSummary } from './TripCostSummary'
 
+import { DestinationVisualMedia } from '@/components/features/destinations/DestinationVisualMedia'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { API } from '@/constants/api'
@@ -606,6 +607,25 @@ export function TravelPlanningWorkspace({ trip, onComplete }: TravelPlanningWork
 
   return (
     <section className="space-y-5" aria-label="Sample travel planning">
+      {trip.destinationVisual && (
+        <div className="grid overflow-hidden border-y border-neutral-200 bg-white sm:grid-cols-[minmax(220px,0.8fr)_minmax(0,1.2fr)]">
+          <DestinationVisualMedia
+            destinationName={trip.preferenceSet?.destination ?? 'Your destination'}
+            image={trip.destinationVisual.image}
+            variant="header"
+          />
+          <div className="flex min-w-0 flex-col justify-center p-5 sm:p-6">
+            <p className="text-sm font-semibold uppercase text-atlas-700">Planning for</p>
+            <p className="mt-1 text-2xl font-semibold text-neutral-950">
+              {trip.preferenceSet?.destination ?? 'Your destination'}
+            </p>
+            <p className="mt-2 text-sm leading-6 text-neutral-600">
+              Your reviewed destination data stays available while you compare sample travel
+              options.
+            </p>
+          </div>
+        </div>
+      )}
       {selectionState === 'loading' && (
         <Card className="space-y-3" aria-live="polite">
           <p className="text-sm font-medium text-neutral-700">

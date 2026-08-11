@@ -1,5 +1,7 @@
 import type { TripStatus, TripTravelProfile } from '@prisma/client'
 
+import type { DestinationVisual } from '@/services/destinations/destinationVisualService'
+
 export type { TripStatus }
 
 export interface Trip {
@@ -31,6 +33,7 @@ export interface PreferenceSet {
 
 export interface TripWithPreferences extends Trip {
   preferenceSet: PreferenceSet | null
+  destinationVisual?: DestinationVisual | null
 }
 
 export interface TripWithTravelProfile extends TripWithPreferences {

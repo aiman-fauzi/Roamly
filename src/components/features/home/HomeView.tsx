@@ -16,8 +16,10 @@ import { useMemo, useState } from 'react'
 
 import { DestinationDiscoveryMap } from './DestinationDiscoveryMap'
 
+import { DestinationVisualMedia } from '@/components/features/destinations/DestinationVisualMedia'
 import { API } from '@/constants/api'
 import { ROUTES } from '@/constants/routes'
+import type { DestinationVisual } from '@/services/destinations/destinationVisualService'
 import {
   SUPPORTED_DESTINATIONS,
   resolveSupportedDestination,
@@ -31,6 +33,7 @@ import { formatRelativeDate } from '@/utils/formatDate'
 interface HomeViewProps {
   displayName: string
   initialData: HomeData
+  destinationVisuals?: DestinationVisual[]
 }
 
 type HomeMetricOperation =
@@ -59,7 +62,7 @@ function tripContext(trip: HomeData['recentTrips'][number]): string {
   return parts.join(' · ') || 'Trip details in progress'
 }
 
-export function HomeView({ displayName, initialData }: HomeViewProps) {
+export function HomeView({ displayName, initialData, destinationVisuals = [] }: HomeViewProps) {
   const initialDestination = resolveSupportedDestination(initialData.activeTrip?.destination)
   const [query, setQuery] = useState(initialDestination?.name ?? '')
   const [selectedSlug, setSelectedSlug] = useState<SupportedDestinationSlug | null>(
@@ -72,6 +75,11 @@ export function HomeView({ displayName, initialData }: HomeViewProps) {
     () => SUPPORTED_DESTINATIONS.find((destination) => destination.slug === selectedSlug) ?? null,
     [selectedSlug]
   )
+  const visualsBySlug = useMemo(
+    () => new Map(destinationVisuals.map((visual) => [visual.slug, visual])),
+    [destinationVisuals]
+  )
+  const selectedVisual = selected ? visualsBySlug.get(selected.slug) ?? null : null
 
   function selectDestination(destination: SupportedDestination, operation: HomeMetricOperation) {
     setSelectedSlug(destination.slug)
@@ -165,26 +173,33 @@ export function HomeView({ displayName, initialData }: HomeViewProps) {
           )}
 
           {selected && (
-            <div className="mt-7 border-l-4 border-teal-600 pl-4">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h2 className="text-xl font-semibold text-neutral-950">
-                  {selected.name}, {selected.country}
-                </h2>
-                <span className="text-xs font-semibold uppercase text-neutral-500">
-                  {selected.attractionCount} reviewed places
-                </span>
+            <div className="mt-7 overflow-hidden border border-neutral-200 bg-white">
+              <DestinationVisualMedia
+                destinationName={selected.name}
+                image={selectedVisual?.image}
+                preload
+              />
+              <div className="border-l-4 border-teal-600 p-4 sm:p-5">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <h2 className="text-xl font-semibold text-neutral-950">
+                    {selected.name}, {selected.country}
+                  </h2>
+                  <span className="text-xs font-semibold uppercase text-neutral-500">
+                    {selectedVisual?.attractionCount ?? selected.attractionCount} reviewed places
+                  </span>
+                </div>
+                <p className="mt-2 text-sm leading-6 text-neutral-600">{selected.descriptor}</p>
+                <p className="mt-2 text-sm font-medium text-teal-800">
+                  {selected.highlights.join(' · ')}
+                </p>
+                <Link
+                  href={`${ROUTES.NEW_TRIP}?destination=${selected.slug}`}
+                  className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-full bg-neutral-950 px-5 text-sm font-semibold text-white shadow-sm hover:bg-teal-800"
+                >
+                  Plan {selected.name}
+                  <ArrowRight aria-hidden="true" className="h-4 w-4" />
+                </Link>
               </div>
-              <p className="mt-2 text-sm leading-6 text-neutral-600">{selected.descriptor}</p>
-              <p className="mt-2 text-sm font-medium text-teal-800">
-                {selected.highlights.join(' · ')}
-              </p>
-              <Link
-                href={`${ROUTES.NEW_TRIP}?destination=${selected.slug}`}
-                className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-full bg-neutral-950 px-5 text-sm font-semibold text-white shadow-sm hover:bg-teal-800"
-              >
-                Plan {selected.name}
-                <ArrowRight aria-hidden="true" className="h-4 w-4" />
-              </Link>
             </div>
           )}
 
@@ -266,39 +281,56 @@ export function HomeView({ displayName, initialData }: HomeViewProps) {
           </div>
         ) : (
           <div className="mt-4 divide-y divide-neutral-200 border-y border-neutral-200 bg-white">
-            {initialData.recentTrips.map((trip) => (
-              <Link
-                key={trip.id}
-                href={trip.readiness.href}
-                className="group grid gap-3 px-4 py-4 hover:bg-neutral-50 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center sm:px-5"
-              >
-                <div className="min-w-0">
-                  <p className="truncate font-semibold text-neutral-950">
-                    {trip.destination ?? trip.title}
-                  </p>
-                  <p className="mt-1 truncate text-sm text-neutral-600">{tripContext(trip)}</p>
-                </div>
-                <div className="flex flex-wrap gap-4 text-xs font-medium text-neutral-500">
-                  <span className="inline-flex items-center gap-1.5">
-                    <CalendarDays aria-hidden="true" className="h-3.5 w-3.5" />
-                    {formatRelativeDate(trip.updatedAt)}
-                  </span>
-                  {trip.groupSize && (
-                    <span className="inline-flex items-center gap-1.5 sm:hidden">
-                      <Users aria-hidden="true" className="h-3.5 w-3.5" />
-                      {trip.groupSize}
-                    </span>
+            {initialData.recentTrips.map((trip) => {
+              const tripDestination = resolveSupportedDestination(trip.destination)
+              const tripVisual = tripDestination ? visualsBySlug.get(tripDestination.slug) : null
+              return (
+                <Link
+                  key={trip.id}
+                  href={trip.readiness.href}
+                  className={`group grid gap-3 px-4 py-4 hover:bg-neutral-50 sm:items-center sm:px-5 ${
+                    tripDestination
+                      ? 'grid-cols-[96px_minmax(0,1fr)] sm:grid-cols-[112px_minmax(0,1fr)_auto_auto]'
+                      : 'sm:grid-cols-[minmax(0,1fr)_auto_auto]'
+                  }`}
+                >
+                  {tripDestination && (
+                    <DestinationVisualMedia
+                      destinationName={tripDestination.name}
+                      image={tripVisual?.image}
+                      variant="card"
+                      showAttribution={false}
+                      className="border border-neutral-200"
+                    />
                   )}
-                </div>
-                <span className="inline-flex items-center gap-1 text-sm font-semibold text-atlas-700">
-                  {trip.readiness.label}
-                  <ArrowRight
-                    aria-hidden="true"
-                    className="h-4 w-4 transition-transform group-hover:translate-x-0.5"
-                  />
-                </span>
-              </Link>
-            ))}
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold text-neutral-950">
+                      {trip.destination ?? trip.title}
+                    </p>
+                    <p className="mt-1 truncate text-sm text-neutral-600">{tripContext(trip)}</p>
+                  </div>
+                  <div className="flex flex-wrap gap-4 text-xs font-medium text-neutral-500">
+                    <span className="inline-flex items-center gap-1.5">
+                      <CalendarDays aria-hidden="true" className="h-3.5 w-3.5" />
+                      {formatRelativeDate(trip.updatedAt)}
+                    </span>
+                    {trip.groupSize && (
+                      <span className="inline-flex items-center gap-1.5 sm:hidden">
+                        <Users aria-hidden="true" className="h-3.5 w-3.5" />
+                        {trip.groupSize}
+                      </span>
+                    )}
+                  </div>
+                  <span className="inline-flex items-center gap-1 text-sm font-semibold text-atlas-700">
+                    {trip.readiness.label}
+                    <ArrowRight
+                      aria-hidden="true"
+                      className="h-4 w-4 transition-transform group-hover:translate-x-0.5"
+                    />
+                  </span>
+                </Link>
+              )
+            })}
           </div>
         )}
       </section>

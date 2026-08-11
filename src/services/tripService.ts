@@ -2,6 +2,7 @@ import { TripStatus } from '@prisma/client'
 
 import { prisma } from '@/db/client'
 import type { RequestTiming } from '@/lib/observability/requestTiming'
+import { DestinationVisualService } from '@/services/destinations/destinationVisualService'
 import { persistGeneratedItinerary } from '@/services/itinerary/itineraryRevisionPersistence'
 import type { Trip, TripWithPreferences, TripWithTravelProfile } from '@/types/trip'
 
@@ -57,12 +58,19 @@ export async function getUserTrips(userId: string): Promise<TripWithPreferences[
 /** Fetch a single trip by ID, verifying ownership. Returns null if not found or not owned. */
 export async function getTripById(
   tripId: string,
-  userId: string
+  userId: string,
+  options: { includeDestinationVisual?: boolean } = {}
 ): Promise<TripWithTravelProfile | null> {
-  return prisma.trip.findFirst({
+  const trip = await prisma.trip.findFirst({
     where: { id: tripId, userId },
     include: { preferenceSet: true, travelProfile: true },
   })
+  if (!trip || !options.includeDestinationVisual) return trip
+
+  const destinationVisual = await new DestinationVisualService().getForDestination(
+    trip.preferenceSet?.destination
+  )
+  return { ...trip, destinationVisual }
 }
 
 /**

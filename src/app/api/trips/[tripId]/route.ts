@@ -20,7 +20,7 @@ export async function GET(_request: Request, { params }: RouteContext) {
 
   try {
     await ensureUser(auth.user.id, auth.user.email)
-    const trip = await getTripById(tripId, auth.user.id)
+    const trip = await getTripById(tripId, auth.user.id, { includeDestinationVisual: true })
     if (!trip) return err('Trip not found', 'NOT_FOUND', 404)
     return NextResponse.json(trip)
   } catch {
