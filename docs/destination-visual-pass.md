@@ -38,6 +38,16 @@ npm run destinations:visuals:curate
 
 The command validates the fixed manifest, resolves only active city and country rows, uses the stable `curationKey` unique constraint, and adopts an exact existing city/source match instead of creating a duplicate. A repeat run updates the nine known rows rather than inserting more rows.
 
+## Production release
+
+Released on 2026-08-11 from commit `96c9996` to [roamly-lemon.vercel.app](https://roamly-lemon.vercel.app). Vercel deployment `dpl_4tJHB87zFAWgyY4GMVpxMCuGxsPV` is `Ready` and runs in `sin1`.
+
+Migration `20260811120000_destination_visual_curation` was applied before curation. The dry run predicted nine inserts; the first run created nine rows; the immediate rerun created zero rows and updated the same nine. The post-release audit found nine unique curation keys and nine unique city/source identities.
+
+Existing production destination data stayed intact: Bangkok remains at 42 active attractions and 42 provenance rows, Kuala Lumpur at 35 and 56, and Phu Quoc at 10 and 29. Legacy active image counts remain 4, 12, and 4 respectively; the three new city visuals bring their totals to 7, 15, and 7.
+
+Live retrieval resolves `BKK`, `KL`, and `PQC` only to the supported city catalog and rejects `Singapore`. Vercel's image optimizer returned HTTP 200 JPEG responses for all three primary images. Protected-route UI review requires an authenticated Roamly session; the release browser was correctly redirected to sign-in, while rendering, attribution, selection, and fallback behavior are covered by the component and integration test suite.
+
 ## UI and fallback behavior
 
 Home receives reviewed production visuals in parallel with owner-scoped trip data. Search and map marker selection use the same selected destination state and therefore the same image. Active destination rows supply the reviewed-place count; supported aliases continue to be resolved by the existing allowlist.

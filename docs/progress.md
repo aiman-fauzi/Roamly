@@ -30,6 +30,7 @@
 - Added an idempotent `npm run destinations:visuals:curate` workflow that validates the fixed manifest, requires active city/country records, rejects unsupported or unverified metadata, and prevents duplicates by curation key and source identity.
 - Added active-record-only reviewed visual retrieval to Home, synchronized Home search/map previews, recent-trip thumbnails, travel-planning context, and itinerary headers. Failed/missing images preserve a fixed-size accessible fallback and do not block travel planning.
 - Added source, curation, retrieval, rendering, attribution, broken-image fallback, search-selection, and map-selection coverage. Provider policy and safe operational instructions are recorded in `docs/destination-visual-pass.md`.
+- Applied the additive production migration, ran the reviewed visual curator (9 creates, then 0 creates/9 updates), audited destination integrity, and released commit `96c9996` to `https://roamly-lemon.vercel.app` in Vercel `sin1`.
 
 ### Itinerary Feasibility, Self-Arrival, and Home Discovery
 
