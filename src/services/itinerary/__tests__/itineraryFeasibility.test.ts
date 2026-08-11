@@ -129,6 +129,7 @@ function context(
     departure?: ItineraryTravelContext['departureTiming']['recommendation']
     usable?: string
     cutoff?: string
+    areaGroups?: Partial<Record<string, ItineraryTravelContext['hotelArea']>>
   } = {}
 ): ItineraryTravelContext {
   return {
@@ -157,7 +158,7 @@ function context(
         candidateId: entry.id,
         name: entry.name,
         categories: entry.categories,
-        areaGroup: 'klcc',
+        areaGroup: input.areaGroups?.[entry.id] ?? 'klcc',
         adjustedRankScore: entry.rankScore,
       })),
       arrivalDayRecommendations: [],
@@ -230,6 +231,27 @@ describe('itinerary feasibility validation and repair', () => {
       candidates,
     })
     expect(result.status).toBe('valid')
+  })
+
+  it('removes a Greater KL excursion that is mixed with a central KL day', () => {
+    const result = validateAndRepairItineraryFeasibility({
+      itinerary: itinerary([
+        [item(ids.intense, '09:00', 90), item(ids.culture, '14:00', 90)],
+        [],
+      ]),
+      travelContext: context({
+        arrival: 'normal_day',
+        departure: 'normal_day',
+        usable: '2026-10-08T08:00:00.000Z',
+        areaGroups: { [ids.intense]: 'greater_kl_excursion', [ids.culture]: 'klcc' },
+      }),
+      candidates,
+    })
+
+    expect(result.status).toBe('repaired')
+    expect(result.repairs).toContainEqual({ action: 'remove', reason: 'EXCURSION_MIXED_WITH_OTHER_AREA' })
+    expect(result.itinerary.days[0].morning).toEqual([])
+    expect(result.itinerary.days[0].afternoon.map((entry) => entry.candidateId)).toEqual([ids.culture])
   })
 
   it('uses a strict unused candidate for deterministic replacement', () => {

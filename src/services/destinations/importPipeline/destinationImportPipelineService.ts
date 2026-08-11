@@ -57,7 +57,7 @@ import {
   getDestinationSourceDefinition,
 } from '@/services/destinations/sources/sourceRegistry'
 
-interface DestinationImportPipelineServiceOptions {
+export interface DestinationImportPipelineServiceOptions {
   db?: PrismaClient
   fetcher?: DestinationImportFetcher
   httpClient?: DestinationImportHttpClient

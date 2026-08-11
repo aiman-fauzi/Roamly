@@ -153,6 +153,43 @@ describe('destination retrieval helpers', () => {
       'nature',
       'entertainment',
     ])
+    expect(retrievalCategoriesForDestination({ sourceCategories: ['cultural_venue'] })).toEqual([
+      'culture',
+      'entertainment',
+    ])
+  })
+
+  it('ranks reviewed Entertainment candidates for a selected Entertainment preference', () => {
+    const rankedCandidates = rankDestinationCandidates(
+      [
+        candidate({
+          candidateId: 'ATTRACTION:petrosains',
+          id: 'petrosains',
+          name: 'Petrosains, The Discovery Centre',
+          slug: 'petrosains',
+          description: 'Interactive science centre with hands-on exhibits.',
+          categories: ['culture', 'entertainment'],
+          tags: ['science-centre', 'family', 'entertainment', 'klcc'],
+        }),
+        candidate({
+          candidateId: 'ATTRACTION:national-textile-museum',
+          id: 'national-textile-museum',
+          name: 'National Textile Museum',
+          slug: 'national-textile-museum',
+          description: 'Museum focused on Malaysian textiles and craft traditions.',
+          categories: ['museum', 'culture'],
+          tags: ['textile', 'heritage', 'museum', 'merdeka-old-kl'],
+        }),
+      ],
+      { cityId: 'city-1', interests: ['entertainment'] }
+    )
+
+    expect(rankedCandidates[0]?.id).toBe('petrosains')
+    expect(rankedCandidates[0]?.preferenceMatch).toMatchObject({
+      strongMatches: ['entertainment'],
+      unmatchedPreferences: [],
+    })
+    expect(rankedCandidates[1]?.preferenceMatch?.strongMatches).toEqual([])
   })
 
   it('selects non-destructive display names with English and local fallbacks', () => {

@@ -248,12 +248,22 @@ describe('expanded deterministic mock travel destinations', () => {
 
   it('groups Bangkok and Kuala Lumpur candidates without special-casing names', () => {
     expect(bangkokAreaGroupForCandidate({ latitude: 13.7466, longitude: 100.5347 })).toBe('siam')
-    expect(kualaLumpurAreaGroupForCandidate({ latitude: 3.2379, longitude: 101.684 })).toBe(
-      'batu_caves_north_kl'
-    )
-    expect(kualaLumpurAreaGroupForCandidate({ latitude: 3.1478, longitude: 101.6953 })).toBe(
-      'merdeka_old_kl'
-    )
+    expect(
+      kualaLumpurAreaGroupForCandidate({
+        categories: [],
+        tags: [],
+        latitude: 3.2379,
+        longitude: 101.684,
+      })
+    ).toBe('greater_kl_excursion')
+    expect(
+      kualaLumpurAreaGroupForCandidate({
+        categories: [],
+        tags: ['lake-gardens-titiwangsa'],
+        latitude: 3.1478,
+        longitude: 101.6953,
+      })
+    ).toBe('lake_gardens_titiwangsa')
   })
 
   it('uses airport-specific modeled timing while preserving Phu Quoc timing', async () => {

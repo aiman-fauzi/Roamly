@@ -29,7 +29,11 @@ export type KualaLumpurAreaGroup =
   | 'merdeka_old_kl'
   | 'kl_sentral_lake_gardens'
   | 'kampung_baru'
-  | 'batu_caves_north_kl'
+  | 'lake_gardens_titiwangsa'
+  | 'sentul_arts'
+  | 'bangsar_mid_valley'
+  | 'mont_kiara_publika'
+  | 'greater_kl_excursion'
 export type PlanningAreaGroup = PhuQuocAreaGroup | BangkokAreaGroup | KualaLumpurAreaGroup
 
 export interface PlanningPreviewCandidate {
@@ -127,9 +131,11 @@ export function bangkokAreaGroupForCandidate(
 }
 
 export function kualaLumpurAreaGroupForCandidate(
-  candidate: Pick<RankedDestinationCandidate, 'latitude' | 'longitude'>
+  candidate: Pick<RankedDestinationCandidate, 'categories' | 'tags' | 'latitude' | 'longitude'>
 ): KualaLumpurAreaGroup {
-  if (candidate.latitude >= 3.2) return 'batu_caves_north_kl'
+  const structuredGroup = kualaLumpurStructuredAreaGroup(candidate)
+  if (structuredGroup) return structuredGroup
+  if (candidate.latitude >= 3.2) return 'greater_kl_excursion'
   if (candidate.latitude <= 3.14) return 'kl_sentral_lake_gardens'
   if (candidate.longitude <= 101.699) {
     return candidate.latitude >= 3.145 ? 'merdeka_old_kl' : 'chinatown'
@@ -137,6 +143,36 @@ export function kualaLumpurAreaGroupForCandidate(
   if (candidate.latitude >= 3.159 && candidate.longitude <= 101.708) return 'kampung_baru'
   if (candidate.latitude <= 3.153) return 'bukit_bintang'
   return 'klcc'
+}
+
+const KUALA_LUMPUR_AREA_GROUPS: Record<string, KualaLumpurAreaGroup> = {
+  klcc: 'klcc',
+  'bukit-bintang': 'bukit_bintang',
+  chinatown: 'chinatown',
+  'merdeka-old-kl': 'merdeka_old_kl',
+  'kl-sentral-lake-gardens': 'kl_sentral_lake_gardens',
+  'kampung-baru': 'kampung_baru',
+  'lake-gardens-titiwangsa': 'lake_gardens_titiwangsa',
+  'sentul-arts': 'sentul_arts',
+  'bangsar-mid-valley': 'bangsar_mid_valley',
+  'mont-kiara-publika': 'mont_kiara_publika',
+  'greater-kl-excursion': 'greater_kl_excursion',
+  // Batu Caves is an established Roamly record but belongs in the same bounded excursion bucket.
+  'batu-caves-north-kl': 'greater_kl_excursion',
+}
+
+function normalizedAreaTag(value: string): string {
+  return value.trim().toLowerCase().replace(/_/g, '-').replace(/\s+/g, '-')
+}
+
+function kualaLumpurStructuredAreaGroup(
+  candidate: Pick<RankedDestinationCandidate, 'categories' | 'tags'>
+): KualaLumpurAreaGroup | null {
+  for (const value of uniqueCategories(candidate)) {
+    const group = KUALA_LUMPUR_AREA_GROUPS[normalizedAreaTag(value)]
+    if (group) return group
+  }
+  return null
 }
 
 const BANGKOK_HOTEL_AREAS = new Set([
@@ -239,6 +275,7 @@ function arrivalCandidates(
   return candidates
     .filter((candidate) => {
       const categories = new Set(candidate.categories)
+      if (limited && candidate.areaGroup === 'greater_kl_excursion') return false
       if (limited && [...FULL_DAY_CATEGORIES].some((category) => categories.has(category))) {
         return false
       }
@@ -260,6 +297,7 @@ function finalDayCandidates(
   return candidates
     .filter((candidate) => {
       const categories = new Set(candidate.categories)
+      if (constrained && candidate.areaGroup === 'greater_kl_excursion') return false
       if (constrained && [...FULL_DAY_CATEGORIES].some((category) => categories.has(category))) {
         return false
       }

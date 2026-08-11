@@ -66,7 +66,11 @@ const groupSizeSchema = z
   .min(GROUP_SIZE_MIN, `Group size must be at least ${GROUP_SIZE_MIN}.`)
   .max(GROUP_SIZE_MAX, `Group size must be ${GROUP_SIZE_MAX} or fewer.`)
 
-const selectionArraySchema = z.array(z.string())
+const selectionArraySchema = z.array(z.string().trim().min(1).max(80))
+
+// This remains deliberately open to valid legacy preference values. The questionnaire
+// supplies the canonical choices, including entertainment, without invalidating old trips.
+export const activityPreferencesSchema = selectionArraySchema.max(12)
 
 export const questionnaireAnswerSchema = z.object({
   destination: destinationSchema,
@@ -77,7 +81,7 @@ export const questionnaireAnswerSchema = z.object({
   accommodationType: selectionArraySchema,
   transportationPreference: z.string(),
   foodPreferences: selectionArraySchema,
-  activityPreferences: selectionArraySchema,
+  activityPreferences: activityPreferencesSchema,
 })
 
 function legacySelectionToArray(value: string | null | undefined): string[] {
@@ -96,7 +100,7 @@ export const preferenceSetInputSchema = z
     accommodationType: z.string().nullable(),
     transportationPreference: z.string().nullable(),
     foodPreferences: selectionArraySchema,
-    activityPreferences: selectionArraySchema,
+    activityPreferences: activityPreferencesSchema,
   })
   .transform(({ travelStyle, travelStyles, ...data }) => ({
     ...data,

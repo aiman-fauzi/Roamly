@@ -92,4 +92,27 @@ describe('questionnaireValidation', () => {
 
     expect(parsed.travelStyles).toEqual(['cultural'])
   })
+
+  it('persists Entertainment with new and legacy-compatible preference payloads', () => {
+    const answers = {
+      ...DEFAULT_QUESTIONNAIRE_ANSWERS,
+      destination: 'Kuala Lumpur',
+      activityPreferences: ['entertainment'],
+    }
+
+    expect(validateAllQuestionnaireAnswers(answers).valid).toBe(true)
+    expect(toPreferenceSetInput(answers).activityPreferences).toEqual(['entertainment'])
+    expect(
+      preferenceSetInputSchema.parse({
+        destination: 'Kuala Lumpur',
+        budget: 1000,
+        durationDays: 3,
+        groupSize: 2,
+        accommodationType: null,
+        transportationPreference: null,
+        foodPreferences: [],
+        activityPreferences: ['legacy-custom-interest', 'entertainment'],
+      }).activityPreferences
+    ).toEqual(['legacy-custom-interest', 'entertainment'])
+  })
 })

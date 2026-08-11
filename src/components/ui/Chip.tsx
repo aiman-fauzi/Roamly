@@ -6,10 +6,11 @@ import { cn } from '@/utils/cn'
 
 export interface ChipProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'type'> {
   label: string
+  icon?: React.ReactNode
   selected?: boolean
 }
 
-export function Chip({ label, selected = false, className, ...props }: ChipProps) {
+export function Chip({ label, icon, selected = false, className, ...props }: ChipProps) {
   return (
     <button
       type="button"
@@ -23,7 +24,10 @@ export function Chip({ label, selected = false, className, ...props }: ChipProps
       )}
       {...props}
     >
-      {label}
+      <span className="inline-flex items-center gap-2">
+        {icon}
+        {label}
+      </span>
     </button>
   )
 }

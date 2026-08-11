@@ -80,4 +80,5 @@ export const ACTIVITY_OPTIONS = [
   { value: 'sports', label: 'Sports' },
   { value: 'wellness', label: 'Wellness & Spa' },
   { value: 'photography', label: 'Photography' },
+  { value: 'entertainment', label: 'Entertainment' },
 ] as const

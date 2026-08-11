@@ -1,3 +1,5 @@
+import { Clapperboard } from 'lucide-react'
+
 import type { QuestionnaireStepProps } from './types'
 
 import { Chip } from '@/components/ui/Chip'
@@ -20,6 +22,11 @@ export function ActivitiesStep({ answers, updateAnswer }: QuestionnaireStepProps
           <Chip
             key={option.value}
             label={option.label}
+            icon={
+              option.value === 'entertainment' ? (
+                <Clapperboard className="h-4 w-4" aria-hidden="true" />
+              ) : undefined
+            }
             selected={answers.activityPreferences.includes(option.value)}
             onClick={() =>
               updateAnswer('activityPreferences', toggle(answers.activityPreferences, option.value))

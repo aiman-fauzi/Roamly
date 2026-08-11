@@ -166,7 +166,9 @@ function itemCategories(item: ItineraryItem, candidates: Map<string, Feasibility
 }
 
 function isFullDay(item: ItineraryItem, candidates: Map<string, FeasibilityCandidate>): boolean {
+  const candidate = candidates.get(item.candidateId)
   return (
+    candidate?.areaGroup === 'greater_kl_excursion' ||
     item.durationMinutes > 240 ||
     itemCategories(item, candidates).some((category) => FULL_DAY_CATEGORIES.has(category))
   )
@@ -264,6 +266,27 @@ function inspectBoundaryDay(input: {
   return issues
 }
 
+function inspectExcursionMix(
+  day: DayPlan,
+  candidates: Map<string, FeasibilityCandidate>
+): FeasibilityIssue[] {
+  const items = dayItems(day)
+  const areaGroups = new Set(
+    items
+      .map(({ item }) => candidates.get(item.candidateId)?.areaGroup)
+      .filter((areaGroup): areaGroup is PlanningAreaGroup => Boolean(areaGroup))
+  )
+  if (!areaGroups.has('greater_kl_excursion') || areaGroups.size <= 1) return []
+
+  return items
+    .filter(({ item }) => candidates.get(item.candidateId)?.areaGroup === 'greater_kl_excursion')
+    .map(({ item }) => ({
+      dayNumber: day.dayNumber,
+      code: 'EXCURSION_MIXED_WITH_OTHER_AREA',
+      itemId: item.itemId ?? item.candidateId,
+    }))
+}
+
 function inspect(input: {
   itinerary: Itinerary
   context: ItineraryTravelContext
@@ -289,6 +312,7 @@ function inspect(input: {
       hotelArea: input.context.hotelArea,
       candidates: input.candidates,
     }),
+    ...input.itinerary.days.flatMap((day) => inspectExcursionMix(day, input.candidates)),
   ]
   const seen = new Set<string>()
   for (const { day, item } of allItems(input.itinerary)) {
@@ -391,7 +415,9 @@ function candidateAllowedForBoundary(input: {
   hotelArea: PlanningAreaGroup
 }): boolean {
   if (input.capacity === 'arrival_only' || input.capacity === 'no_activity') return false
-  const fullDay = input.candidate.categories.some((category) => FULL_DAY_CATEGORIES.has(category))
+  const fullDay =
+    input.candidate.areaGroup === 'greater_kl_excursion' ||
+    input.candidate.categories.some((category) => FULL_DAY_CATEGORIES.has(category))
   if (input.capacity !== 'normal_day' && fullDay) return false
   if (input.capacity === 'light_nearby_evening' || input.capacity === 'nearby_morning_activity') {
     return (
@@ -487,6 +513,11 @@ export function validateAndRepairItineraryFeasibility(input: {
     if (!location) continue
     if (location.item.locked) continue
     handledItemIds.add(issue.itemId)
+    if (issue.code === 'EXCURSION_MIXED_WITH_OTHER_AREA') {
+      removeItem(location)
+      repairs.push({ action: 'remove', reason: issue.code })
+      continue
+    }
     if (tryMove(itinerary, location)) {
       repairs.push({ action: 'move', reason: issue.code })
       continue
