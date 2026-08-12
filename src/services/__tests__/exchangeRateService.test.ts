@@ -16,6 +16,7 @@ vi.mock('@/db/client', () => ({
 
 import {
   ExchangeRateError,
+  getCachedExchangeRate,
   inferDestinationCurrency,
   resolveExchangeRate,
 } from '@/services/exchangeRateService'
@@ -87,6 +88,20 @@ describe('exchangeRateService', () => {
       rate: 0.2,
       fromCache: true,
     })
+  })
+
+  it('returns a cached rate for presentation without calling the live provider', async () => {
+    mocks.exchangeRateFindUnique.mockResolvedValue({
+      baseCurrency: 'USD',
+      quoteCurrency: 'MYR',
+      rate: { toNumber: () => 4.7 },
+      source: 'frankfurter',
+      fetchedAt: new Date('2026-08-12T00:00:00.000Z'),
+    })
+
+    await expect(
+      getCachedExchangeRate({ baseCurrency: 'USD', quoteCurrency: 'MYR' })
+    ).resolves.toMatchObject({ rate: 4.7, fromCache: true })
   })
 
   it('fails when live and cached rates are unavailable', async () => {

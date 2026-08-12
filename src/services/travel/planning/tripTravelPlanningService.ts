@@ -40,7 +40,6 @@ import { getProfileSummary } from '@/services/profileService'
 import { TripBudgetService, type TripBudgetInput } from '@/services/travel/budget/tripBudgetService'
 import type { BudgetCategoryStatus, TripBudgetSummary } from '@/services/travel/budget/types'
 import { resolveTravelCurrency } from '@/services/travel/currencyPolicy'
-import { money } from '@/services/travel/offers/money'
 import {
   rankFlightOffers,
   rankHotelOffers,
@@ -68,6 +67,7 @@ import {
   type ItineraryTravelContext,
 } from '@/services/travel/planning/liveTravelContext'
 import { dateToDateOnly } from '@/services/travel/profile/tripTravelProfileService'
+import { storedSurveyBudgetMoney } from '@/services/travel/surveyBudget'
 import { getTripById, TripStatus, updateTripStatus } from '@/services/tripService'
 import type { PreferenceSet, Trip } from '@/types/trip'
 
@@ -731,7 +731,9 @@ export class TripTravelPlanningService {
       const request: GenerateItineraryRequest = {
         observabilityRequestId: options.timing?.requestId,
         destination: prepared.preferences.destination,
-        budget: prepared.preferences.budget,
+        budget: Number(
+          prepared.budgetSummary.total.userBudget?.amount ?? prepared.preferences.budget
+        ),
         durationDays: prepared.preferences.durationDays,
         groupSize: prepared.preferences.groupSize,
         travelStyles: prepared.preferenceSet.travelStyles,
@@ -1185,7 +1187,10 @@ export class TripTravelPlanningService {
       destinationCurrency,
       travelerCount,
       durationDays: preferences.durationDays,
-      userBudget: money(preferences.budget, currency),
+      userBudget: storedSurveyBudgetMoney({
+        budget: preferences.budget,
+        budgetCurrency: preferenceSet.budgetCurrency,
+      }),
       selectedFlightOffer,
       selectedHotelOffer,
       destinationCandidates: selectedCandidates,

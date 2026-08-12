@@ -93,6 +93,8 @@ POST /api/trips/:tripId/plan
 
 Trips now have a durable `TripTravelProfile` for logistics such as origin/destination airport codes, travel dates, traveler counts, room count, cabin class, nonstop preference, currency, and offer-selection strategy. Search, budget, refresh, and full planning routes use the saved profile plus optional safe overrides; overrides update the profile first so there is one source of truth.
 
+Questionnaire budgets are whole-trip values. New submissions resolve currency in this order: trip-selected currency, profile preference, origin default, then USD. Roamly displays a verified conversion without relabeling the legacy USD comparison scale, stores the selected amount with its `budgetCurrency` and canonical `budgetBaseUsd`, and treats older preference rows as USD. Cached verified rates are used for presentation before any live lookup; if no rate is available, the questionnaire safely remains in USD rather than showing a misleading conversion.
+
 Selected offers are stored as sanitized snapshots in `TripFlightSelection` and `TripHotelSelection`. Snapshots are auditable records of what was selected, not booking guarantees. Expired offers remain in history, selecting a new offer marks the prior current selection as `REPLACED`, incompatible profile changes mark current selections `INVALIDATED`, and booking must later revalidate against a live provider.
 
 The offer cache is still in-process, provider-aware, keyed by normalized price-sensitive search fields, payload-limited, and supports explicit refresh. It is suitable for mock development but is lost on process restart and is not shared across serverless instances.

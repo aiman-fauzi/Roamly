@@ -12,7 +12,7 @@ import { ROUTES } from '@/constants/routes'
 import type { ItineraryTravelContext } from '@/services/travel/planning/liveTravelContext'
 import type { ApiErrorResponse } from '@/types/api'
 import type { Itinerary } from '@/types/itinerary'
-import type { TripWithPreferences } from '@/types/trip'
+import type { TripWithTravelProfile } from '@/types/trip'
 
 interface ItineraryViewProps {
   tripId: string
@@ -51,7 +51,7 @@ function isLegacyItinerary(value: unknown) {
 
 export function ItineraryView({ tripId }: ItineraryViewProps) {
   const router = useRouter()
-  const [trip, setTrip] = useState<TripWithPreferences | null>(null)
+  const [trip, setTrip] = useState<TripWithTravelProfile | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
 
@@ -66,7 +66,7 @@ export function ItineraryView({ tripId }: ItineraryViewProps) {
         return
       }
 
-      const data = (await response.json()) as TripWithPreferences
+      const data = (await response.json()) as TripWithTravelProfile
       if (data.status === 'DRAFT' && !data.preferenceSet) {
         router.replace(ROUTES.tripQuestionnaire(tripId))
         return

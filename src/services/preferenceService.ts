@@ -14,6 +14,9 @@ export async function upsertPreferenceSet(
     update: {
       destination: data.destination,
       budget: data.budget,
+      ...(data.budgetCurrency
+        ? { budgetCurrency: data.budgetCurrency, budgetBaseUsd: data.budgetBaseUsd }
+        : {}),
       durationDays: data.durationDays,
       groupSize: data.groupSize,
       travelStyles: data.travelStyles,
@@ -26,6 +29,8 @@ export async function upsertPreferenceSet(
       tripId,
       destination: data.destination,
       budget: data.budget,
+      budgetCurrency: data.budgetCurrency ?? null,
+      budgetBaseUsd: data.budgetBaseUsd ?? null,
       durationDays: data.durationDays,
       groupSize: data.groupSize,
       travelStyles: data.travelStyles,

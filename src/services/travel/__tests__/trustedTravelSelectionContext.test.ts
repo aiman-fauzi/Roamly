@@ -64,7 +64,13 @@ describe('trusted travel selection context', () => {
     const searchHotels = vi.fn().mockResolvedValue(fixture.hotelSearch)
     const calculateBudget = vi.fn((input) => new TripBudgetService({ now }).calculate(input))
     const scope = new TrustedTravelRequestScope(
-      { destination: 'Phu Quoc, Vietnam', durationDays: 4, userBudget: 5000, searchInputs },
+      {
+        destination: 'Phu Quoc, Vietnam',
+        durationDays: 4,
+        userBudget: 4_700,
+        userBudgetCurrency: 'MYR',
+        searchInputs,
+      },
       { searchFlights, searchHotels, calculateBudget }
     )
 
@@ -86,6 +92,7 @@ describe('trusted travel selection context', () => {
       expect.objectContaining({
         destinationCurrency: 'MYR',
         destinationCandidates: [],
+        userBudget: { amount: '4700.00', currency: 'MYR' },
       })
     )
     expect(firstBudget.itineraryTravelContext.planningPreview.rankedRecommendations).toEqual([])

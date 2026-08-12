@@ -20,6 +20,8 @@ export interface PreferenceSet {
   tripId: string
   destination: string | null
   budget: number | null
+  budgetCurrency: string | null
+  budgetBaseUsd: number | null
   travelStyles: string[]
   foodPreferences: string[]
   accommodationType: string | null
@@ -38,12 +40,15 @@ export interface TripWithPreferences extends Trip {
 
 export interface TripWithTravelProfile extends TripWithPreferences {
   travelProfile: TripTravelProfile | null
+  resolvedCurrency?: string
 }
 
 /** Input type for creating / upserting a PreferenceSet */
 export interface PreferenceSetInput {
   destination: string
   budget: number
+  budgetCurrency?: string
+  budgetBaseUsd?: number
   durationDays: number
   groupSize: number
   travelStyles: string[]

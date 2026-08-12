@@ -58,6 +58,7 @@ interface TrustedTravelRequestInput {
   destination: string
   durationDays: number
   userBudget: number
+  userBudgetCurrency?: string
   searchInputs: TrustedTravelSearchInputs
   fingerprint?: string
 }
@@ -164,7 +165,7 @@ export class TrustedTravelRequestScope {
         destinationCurrency: this.searchInputs.currency,
         travelerCount: this.searchInputs.travellers,
         durationDays: this.input.durationDays,
-        userBudget: money(this.input.userBudget, this.searchInputs.currency),
+        userBudget: money(this.input.userBudget, this.input.userBudgetCurrency ?? this.searchInputs.currency),
         selectedFlightOffer: input.selectedFlightOffer,
         selectedHotelOffer: input.selectedHotelOffer,
         destinationCandidates: [],

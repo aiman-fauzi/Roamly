@@ -7,6 +7,7 @@ import {
   validateAllQuestionnaireAnswers,
   validateQuestionnaireStep,
 } from '@/lib/validations/questionnaireValidation'
+import { createSurveyBudgetCurrencyConfig } from '@/services/travel/surveyBudget'
 
 describe('questionnaireValidation', () => {
   it('blocks advancing the destination step when the destination is too short after trimming', () => {
@@ -50,6 +51,8 @@ describe('questionnaireValidation', () => {
     expect(toPreferenceSetInput(answers)).toEqual({
       destination: 'Kyoto',
       budget: 3200,
+      budgetCurrency: 'USD',
+      budgetBaseUsd: 3200,
       durationDays: 5,
       groupSize: 2,
       travelStyles: ['cultural', 'relaxation'],
@@ -57,6 +60,19 @@ describe('questionnaireValidation', () => {
       transportationPreference: null,
       foodPreferences: ['local', 'halal'],
       activityPreferences: ['museums', 'photography'],
+    })
+  })
+
+  it('persists an active MYR selection with its stable USD canonical level', () => {
+    const input = toPreferenceSetInput(
+      { ...DEFAULT_QUESTIONNAIRE_ANSWERS, destination: 'Kuala Lumpur', budget: 1_000 },
+      createSurveyBudgetCurrencyConfig({ currency: 'MYR', source: 'USER_PREFERRED' }, 4.7)
+    )
+
+    expect(input).toMatchObject({
+      budget: 4_700,
+      budgetCurrency: 'MYR',
+      budgetBaseUsd: 1_000,
     })
   })
 
@@ -91,6 +107,33 @@ describe('questionnaireValidation', () => {
     })
 
     expect(parsed.travelStyles).toEqual(['cultural'])
+  })
+
+  it('keeps the active budget currency and canonical amount together while accepting legacy USD payloads', () => {
+    const legacy = preferenceSetInputSchema.safeParse({
+      destination: 'Lisbon',
+      budget: 2800,
+      durationDays: 6,
+      groupSize: 2,
+      accommodationType: null,
+      transportationPreference: null,
+      foodPreferences: [],
+      activityPreferences: [],
+    })
+    const incompleteCurrencyPair = preferenceSetInputSchema.safeParse({
+      destination: 'Lisbon',
+      budget: 13_000,
+      budgetCurrency: 'MYR',
+      durationDays: 6,
+      groupSize: 2,
+      accommodationType: null,
+      transportationPreference: null,
+      foodPreferences: [],
+      activityPreferences: [],
+    })
+
+    expect(legacy.success).toBe(true)
+    expect(incompleteCurrencyPair.success).toBe(false)
   })
 
   it('persists Entertainment with new and legacy-compatible preference payloads', () => {

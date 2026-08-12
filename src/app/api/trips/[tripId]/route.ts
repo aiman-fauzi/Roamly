@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server'
 
 import { requireApiUser } from '@/app/api/authRouteUtils'
+import { getProfile } from '@/services/profileService'
+import { resolveTravelCurrency } from '@/services/travel/currencyPolicy'
 import { deleteTrip, getTripById, ServiceError } from '@/services/tripService'
 import { ensureUser } from '@/services/userService'
 import type { ApiErrorResponse } from '@/types/api'
@@ -22,7 +24,14 @@ export async function GET(_request: Request, { params }: RouteContext) {
     await ensureUser(auth.user.id, auth.user.email)
     const trip = await getTripById(tripId, auth.user.id, { includeDestinationVisual: true })
     if (!trip) return err('Trip not found', 'NOT_FOUND', 404)
-    return NextResponse.json(trip)
+    const profile = await getProfile(auth.user.id)
+    const resolvedCurrency = resolveTravelCurrency({
+      tripCurrency: trip.travelProfile?.currency,
+      userPreferredCurrency: profile?.preferredCurrency,
+      originAirportCode: trip.travelProfile?.originAirportCode,
+      originCountry: trip.travelProfile?.originCountry,
+    }).currency
+    return NextResponse.json({ ...trip, resolvedCurrency })
   } catch {
     return err('Failed to fetch trip', 'INTERNAL_ERROR', 500)
   }

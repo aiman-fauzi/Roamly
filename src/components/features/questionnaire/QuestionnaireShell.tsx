@@ -19,11 +19,13 @@ import { API } from '@/constants/api'
 import { TOTAL_STEPS } from '@/constants/questionnaire'
 import { ROUTES } from '@/constants/routes'
 import { useQuestionnaire } from '@/hooks/useQuestionnaire'
+import type { SurveyBudgetCurrencyConfig } from '@/services/travel/surveyBudget'
 import type { ApiErrorResponse } from '@/types/api'
 
 interface QuestionnaireShellProps {
   tripId: string
   initialDestination?: string
+  surveyBudgetCurrency?: SurveyBudgetCurrencyConfig
 }
 
 const generationSteps = [
@@ -32,10 +34,14 @@ const generationSteps = [
   'Preparing sample planning',
 ]
 
-export function QuestionnaireShell({ tripId, initialDestination }: QuestionnaireShellProps) {
+export function QuestionnaireShell({
+  tripId,
+  initialDestination,
+  surveyBudgetCurrency,
+}: QuestionnaireShellProps) {
   const router = useRouter()
   const toast = useToast()
-  const questionnaire = useQuestionnaire(tripId, initialDestination)
+  const questionnaire = useQuestionnaire(tripId, initialDestination, surveyBudgetCurrency)
   const {
     answers,
     currentStep,
@@ -108,6 +114,7 @@ export function QuestionnaireShell({ tripId, initialDestination }: Questionnaire
     answers,
     error: stepErrors[currentStep],
     updateAnswer,
+    surveyBudgetCurrency,
   }
 
   return (

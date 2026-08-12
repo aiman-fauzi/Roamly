@@ -37,7 +37,9 @@ export function TripCard({ trip, onDelete }: TripCardProps) {
   const duration = trip.preferenceSet?.durationDays
     ? `${trip.preferenceSet.durationDays} days`
     : 'Not set'
-  const budget = trip.preferenceSet?.budget ? formatCurrency(trip.preferenceSet.budget) : 'Not set'
+  const budget = trip.preferenceSet?.budget
+    ? formatCurrency(trip.preferenceSet.budget, trip.preferenceSet.budgetCurrency ?? 'USD')
+    : 'Not set'
   const href =
     trip.status === 'COMPLETE' ? ROUTES.tripItinerary(trip.id) : ROUTES.tripQuestionnaire(trip.id)
   const progress = progressForTrip(trip)

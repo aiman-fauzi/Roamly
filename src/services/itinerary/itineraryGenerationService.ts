@@ -27,6 +27,7 @@ import {
 } from '@/services/exchangeRateService'
 import { getPreferenceSet } from '@/services/preferenceService'
 import { getProfileSummary } from '@/services/profileService'
+import { storedSurveyBudgetMoney } from '@/services/travel/surveyBudget'
 import { getTripById, TripStatus, updateTripStatus } from '@/services/tripService'
 import type { PreferenceSet, Trip } from '@/types/trip'
 
@@ -609,6 +610,15 @@ export class ItineraryGenerationService {
       const destinationCurrency =
         destinationCity.currencyCode ??
         inferDestinationCurrency(destination, profile.preferredCurrency)
+      const storedBudget = storedSurveyBudgetMoney({
+        budget,
+        budgetCurrency: preferences.budgetCurrency,
+      })
+      const budgetExchangeRate = await this.dependencies.resolveExchangeRate({
+        baseCurrency: storedBudget.currency,
+        quoteCurrency: profile.preferredCurrency,
+      })
+      const budgetInUserCurrency = Math.round(Number(storedBudget.amount) * budgetExchangeRate.rate)
       const exchangeRate = await this.dependencies.resolveExchangeRate({
         baseCurrency: destinationCurrency,
         quoteCurrency: profile.preferredCurrency,
@@ -693,7 +703,7 @@ export class ItineraryGenerationService {
       const request: GenerateItineraryRequest = {
         observabilityRequestId: options.timing?.requestId,
         destination,
-        budget,
+        budget: budgetInUserCurrency,
         durationDays,
         groupSize,
         travelStyles: preferences.travelStyles,

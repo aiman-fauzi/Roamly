@@ -6,6 +6,10 @@ import { QuestionnaireShell } from '@/components/features/questionnaire/Question
 import { ROUTES } from '@/constants/routes'
 import { getOptionalAuthenticatedUser } from '@/lib/auth/serverAuth'
 import { getSupportedDestinationBySlug } from '@/services/destinations/supportedDestinations'
+import { getCachedExchangeRate, resolveExchangeRate } from '@/services/exchangeRateService'
+import { getProfile } from '@/services/profileService'
+import { resolveTravelCurrency } from '@/services/travel/currencyPolicy'
+import { createSurveyBudgetCurrencyConfig } from '@/services/travel/surveyBudget'
 import { getTripById } from '@/services/tripService'
 import { ensureUser } from '@/services/userService'
 
@@ -64,8 +68,39 @@ export default async function QuestionnairePage({
   const trip = await getTripById(tripId, user.id)
   if (!trip) return <TripUnavailable />
 
+  const profile = await getProfile(user.id)
+  const currencyResolution = resolveTravelCurrency({
+    tripCurrency: trip.travelProfile?.currency,
+    userPreferredCurrency: profile?.preferredCurrency,
+    originAirportCode: trip.travelProfile?.originAirportCode,
+    originCountry: trip.travelProfile?.originCountry,
+  })
+  let surveyBudgetCurrency = createSurveyBudgetCurrencyConfig(currencyResolution)
+  if (currencyResolution.currency !== 'USD') {
+    try {
+      const exchangeRate =
+        (await getCachedExchangeRate({
+          baseCurrency: 'USD',
+          quoteCurrency: currencyResolution.currency,
+        })) ??
+        (await resolveExchangeRate({
+          baseCurrency: 'USD',
+          quoteCurrency: currencyResolution.currency,
+        }))
+      surveyBudgetCurrency = createSurveyBudgetCurrencyConfig(currencyResolution, exchangeRate.rate)
+    } catch {
+      surveyBudgetCurrency = createSurveyBudgetCurrencyConfig(currencyResolution)
+    }
+  }
+
   const requestedDestination = typeof query.destination === 'string' ? query.destination : null
   const destination = getSupportedDestinationBySlug(requestedDestination)
 
-  return <QuestionnaireShell tripId={tripId} initialDestination={destination?.name} />
+  return (
+    <QuestionnaireShell
+      tripId={tripId}
+      initialDestination={destination?.name}
+      surveyBudgetCurrency={surveyBudgetCurrency}
+    />
+  )
 }

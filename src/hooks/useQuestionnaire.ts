@@ -10,6 +10,7 @@ import {
   validateQuestionnaireStep,
   type QuestionnaireAnswers,
 } from '@/lib/validations/questionnaireValidation'
+import type { SurveyBudgetCurrencyConfig } from '@/services/travel/surveyBudget'
 import type { PreferenceSetInput } from '@/types/trip'
 
 type StepErrors = Partial<Record<number, string>>
@@ -89,7 +90,8 @@ function coercePersistedState(value: unknown): PersistedQuestionnaireState | nul
 
 export function useQuestionnaire(
   tripId: string,
-  initialDestination?: string
+  initialDestination?: string,
+  surveyBudgetCurrency?: SurveyBudgetCurrencyConfig
 ): UseQuestionnaireReturn {
   const [currentStep, setCurrentStep] = useState(1)
   const [answers, setAnswers] = useState<QuestionnaireAnswers>(() => ({
@@ -180,7 +182,10 @@ export function useQuestionnaire(
     return false
   }, [answers])
 
-  const getPreferenceInput = useCallback(() => toPreferenceSetInput(answers), [answers])
+  const getPreferenceInput = useCallback(
+    () => toPreferenceSetInput(answers, surveyBudgetCurrency),
+    [answers, surveyBudgetCurrency]
+  )
 
   return {
     tripId,

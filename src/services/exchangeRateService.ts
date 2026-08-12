@@ -52,6 +52,39 @@ async function readCachedRate(baseCurrency: string, quoteCurrency: string) {
   })
 }
 
+/**
+ * Read a previously verified rate without starting a network request. Presentation
+ * surfaces use this first so rendering never fans out into exchange-rate lookups.
+ */
+export async function getCachedExchangeRate(input: {
+  baseCurrency: string
+  quoteCurrency: string
+}): Promise<ExchangeRateResult | null> {
+  const base = normalizeCurrency(input.baseCurrency)
+  const quote = normalizeCurrency(input.quoteCurrency)
+  if (base === quote) {
+    return {
+      baseCurrency: base,
+      quoteCurrency: quote,
+      rate: 1,
+      source: 'same_currency',
+      fetchedAt: new Date(),
+      fromCache: false,
+    }
+  }
+
+  const cached = await readCachedRate(base, quote)
+  if (!cached) return null
+  return {
+    baseCurrency: cached.baseCurrency,
+    quoteCurrency: cached.quoteCurrency,
+    rate: decimalToNumber(cached.rate),
+    source: cached.source,
+    fetchedAt: cached.fetchedAt,
+    fromCache: true,
+  }
+}
+
 export function inferDestinationCurrency(destination: string, userCurrency: string): string {
   const normalized = destination.toLowerCase()
   const rules: Array<{ currency: string; terms: string[] }> = [

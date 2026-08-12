@@ -30,6 +30,8 @@ const trip: TripWithPreferences = {
     tripId: 'trip-1',
     destination: 'Phu Quoc',
     budget: 5000,
+    budgetCurrency: null,
+    budgetBaseUsd: null,
     travelStyles: ['balanced'],
     foodPreferences: ['local food'],
     accommodationType: 'hotel',
@@ -140,6 +142,22 @@ afterEach(() => {
 })
 
 describe('TravelPlanningWorkspace', () => {
+  it('uses the server-resolved currency instead of a Kuala Lumpur-specific default', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json({ state: 'none', version: 0 }))
+    )
+
+    render(
+      <TravelPlanningWorkspace
+        trip={{ ...trip, resolvedCurrency: 'THB' }}
+        onComplete={vi.fn()}
+      />
+    )
+
+    expect(screen.getByLabelText('Currency')).toHaveValue('THB')
+  })
+
   it('requires a reviewed server budget and invalidates it when selections change', async () => {
     const { flights, hotels } = await travelFixtures()
     const reviewed = validSelectionResponse(flights, hotels)
@@ -199,7 +217,7 @@ describe('TravelPlanningWorkspace', () => {
     expect(
       await screen.findByText('Your reviewed sample travel options have been restored.')
     ).toBeVisible()
-    expect(screen.getByText('MYR 2,949.1')).toBeVisible()
+    expect(screen.getByText(/MYR\s*2,949\.10/)).toBeVisible()
     expect(screen.getByRole('button', { name: 'Generate itinerary' })).toBeEnabled()
 
     first.unmount()
@@ -207,7 +225,7 @@ describe('TravelPlanningWorkspace', () => {
     expect(
       await screen.findByText('Your reviewed sample travel options have been restored.')
     ).toBeVisible()
-    expect(screen.getByText('MYR 2,949.1')).toBeVisible()
+    expect(screen.getByText(/MYR\s*2,949\.10/)).toBeVisible()
     expect(fetchMock).toHaveBeenCalledTimes(4)
   })
 

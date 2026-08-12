@@ -203,6 +203,8 @@ model PreferenceSet {
   tripId                   String   @unique
   destination              String?  @db.VarChar(200)
   budget                   Int?
+  budgetCurrency           String?  @db.VarChar(3)
+  budgetBaseUsd            Int?
   travelStyles             String[] @default([])
   foodPreferences          String[] @default([])
   accommodationType        String?

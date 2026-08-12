@@ -1,5 +1,6 @@
 'use client'
 
+import type { TripTravelProfile } from '@prisma/client'
 import { useEffect, useMemo, useState } from 'react'
 
 import { FlightOptionCard } from './FlightOptionCard'
@@ -30,7 +31,7 @@ import type { ApiErrorResponse } from '@/types/api'
 import type { TripWithPreferences } from '@/types/trip'
 
 interface TravelPlanningWorkspaceProps {
-  trip: TripWithPreferences
+  trip: TripWithPreferences & { travelProfile?: TripTravelProfile | null; resolvedCurrency?: string }
   onComplete: () => void
 }
 
@@ -73,7 +74,9 @@ function destinationAirport(destination?: string | null): string {
   return 'PQC'
 }
 
-function initialForm(trip: TripWithPreferences): TravelForm {
+function initialForm(
+  trip: TripWithPreferences & { travelProfile?: TripTravelProfile | null; resolvedCurrency?: string }
+): TravelForm {
   const departureDate = '2026-09-12'
   const durationDays = Math.max(1, trip.preferenceSet?.durationDays ?? 4)
   return {
@@ -87,7 +90,11 @@ function initialForm(trip: TripWithPreferences): TravelForm {
     adults: Math.max(1, trip.preferenceSet?.groupSize ?? 2),
     rooms: 1,
     cabinClass: 'ECONOMY',
-    currency: 'MYR',
+    currency:
+      trip.travelProfile?.currency ??
+      trip.resolvedCurrency ??
+      trip.preferenceSet?.budgetCurrency ??
+      'USD',
   }
 }
 

@@ -228,14 +228,14 @@ function createService(
         currencyCode: 'MYR',
       }),
       retrieveDestinations: vi.fn().mockResolvedValue(retrieval),
-      resolveExchangeRate: vi.fn().mockResolvedValue({
-        baseCurrency: 'MYR',
-        quoteCurrency: 'MYR',
-        rate: 1,
-        source: 'same_currency',
+      resolveExchangeRate: vi.fn(async ({ baseCurrency, quoteCurrency }) => ({
+        baseCurrency,
+        quoteCurrency,
+        rate: baseCurrency === quoteCurrency ? 1 : 4.7,
+        source: baseCurrency === quoteCurrency ? 'same_currency' : 'test',
         fetchedAt: now,
         fromCache: false,
-      }),
+      })),
       getTravelProfile: vi.fn().mockResolvedValue(travelProfile),
       getCurrentFlightSelection: vi.fn().mockResolvedValue(null),
       getCurrentHotelSelection: vi.fn().mockResolvedValue(null),
@@ -347,6 +347,8 @@ describe('TripTravelPlanningService', () => {
     expect(result.budgetSnapshot?.id).toBe('budget-snapshot-1')
     expect(generateItinerary).toHaveBeenCalledWith(
       expect.objectContaining({
+        budget: 9_400,
+        userCurrency: 'MYR',
         travelOffersContext: expect.objectContaining({
           selectedFlightOfferId: result.selectedFlightOffer?.id,
           selectedHotelOfferId: result.selectedHotelOffer.id,

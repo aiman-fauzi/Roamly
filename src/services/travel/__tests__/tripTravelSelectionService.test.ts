@@ -30,6 +30,8 @@ const preferences: PreferenceSet = {
   tripId: trip.id,
   destination: 'Phu Quoc',
   budget: 5000,
+  budgetCurrency: null,
+  budgetBaseUsd: null,
   travelStyles: ['balanced'],
   foodPreferences: ['local food'],
   accommodationType: 'hotel',

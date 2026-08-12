@@ -17,7 +17,6 @@ import {
   mockDestinationForAirport,
   resolveMockTravelDestination,
 } from '@/services/travel/mock/mockTravelDestinations'
-import { money } from '@/services/travel/offers/money'
 import { createDefaultTravelOfferService } from '@/services/travel/offers/travelOfferService'
 import type {
   FlightSearchResult,
@@ -42,6 +41,7 @@ import {
   type TrustedTravelSearchInputs,
 } from '@/services/travel/planning/trustedTravelSelectionContext'
 import { dateToDateOnly } from '@/services/travel/profile/tripTravelProfileService'
+import { storedSurveyBudgetMoney } from '@/services/travel/surveyBudget'
 import { getTripById } from '@/services/tripService'
 import type { TripWithPreferences } from '@/types/trip'
 
@@ -126,6 +126,7 @@ interface TripTravelSelectionDependencies {
     destination: string
     durationDays: number
     userBudget: number
+    userBudgetCurrency: string
     searchInputs: SelfArrivalTravelSelectionSearchInputs
     selectedHotelId: string
     destinationCandidates?: DestinationRetrievalResult['candidates']
@@ -135,6 +136,7 @@ interface TripTravelSelectionDependencies {
     destination: string
     durationDays: number
     userBudget: number
+    userBudgetCurrency: string
     searchInputs: FlightTravelSelectionSearchInputs
     selectedOutboundFlightId: string
     selectedReturnFlightId: string
@@ -273,6 +275,7 @@ function requirePlanningFields(preferences: PreferenceSet) {
     destination: preferences.destination,
     durationDays: preferences.durationDays,
     userBudget: preferences.budget,
+    userBudgetCurrency: preferences.budgetCurrency ?? 'USD',
   }
 }
 
@@ -335,6 +338,7 @@ export class TripTravelSelectionService {
             destination: input.destination,
             durationDays: input.durationDays,
             userBudget: input.userBudget,
+            userBudgetCurrency: input.userBudgetCurrency,
             searchInputs: input.searchInputs,
             fingerprint: input.fingerprint,
           },
@@ -405,7 +409,10 @@ export class TripTravelSelectionService {
             destinationCurrency: city.currencyCode ?? input.searchInputs.currency,
             travelerCount: input.searchInputs.travellers,
             durationDays: input.durationDays,
-            userBudget: money(input.userBudget, input.searchInputs.currency),
+            userBudget: storedSurveyBudgetMoney({
+              budget: input.userBudget,
+              budgetCurrency: input.userBudgetCurrency,
+            }),
             selectedFlightOffer: null,
             flightNotRequired: true,
             selectedHotelOffer,

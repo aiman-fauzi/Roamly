@@ -346,6 +346,42 @@ describe('ItineraryGenerationService', () => {
     } satisfies Partial<ItineraryGenerationError>)
   })
 
+  it('converts a stored MYR survey budget when the profile currency changes without rewriting it', async () => {
+    const generateItinerary = vi.fn().mockResolvedValue(itinerary())
+    const storedPreferences = {
+      ...preferences,
+      budget: 4_700,
+      budgetCurrency: 'MYR',
+      budgetBaseUsd: 1_000,
+    }
+    const resolveExchangeRate = vi.fn(async ({ baseCurrency, quoteCurrency }) => ({
+      baseCurrency,
+      quoteCurrency,
+      rate: baseCurrency === 'MYR' && quoteCurrency === 'THB' ? 7.8 : 1,
+      source: 'test',
+      fetchedAt: new Date('2026-08-04T00:00:00.000Z'),
+      fromCache: false,
+    }))
+    const { service } = createService({
+      getPreferenceSet: vi.fn().mockResolvedValue(storedPreferences),
+      getProfile: vi.fn().mockResolvedValue({
+        profileComplete: true,
+        preferredCurrency: 'THB',
+        travelInterests: ['culture'],
+        preferredLanguage: 'en',
+      }),
+      resolveExchangeRate,
+      generateItinerary,
+    })
+
+    await service.generate({ tripId: 'trip-1', maxCandidates: 1 })
+
+    expect(generateItinerary).toHaveBeenCalledWith(
+      expect.objectContaining({ budget: 36_660, userCurrency: 'THB' })
+    )
+    expect(storedPreferences).toMatchObject({ budget: 4_700, budgetCurrency: 'MYR' })
+  })
+
   it('rejects concurrent generation for the same trip', async () => {
     let releaseGeneration: (() => void) | undefined
     const generateItinerary = vi.fn(

@@ -10,6 +10,11 @@ import {
   GROUP_SIZE_MIN,
   TOTAL_STEPS,
 } from '@/constants/questionnaire'
+import {
+  activeSurveyBudgetAmount,
+  createSurveyBudgetCurrencyConfig,
+  type SurveyBudgetCurrencyConfig,
+} from '@/services/travel/surveyBudget'
 import type { PreferenceSetInput } from '@/types/trip'
 
 export interface QuestionnaireAnswers {
@@ -49,10 +54,17 @@ const destinationSchema = z
 
 const budgetSchema = z
   .number()
-  .int('Please choose a whole-dollar budget.')
-  .min(BUDGET_MIN, `Budget must be at least $${BUDGET_MIN}.`)
-  .max(BUDGET_MAX, `Budget must be $${BUDGET_MAX} or less.`)
-  .refine((value) => value % BUDGET_STEP === 0, `Budget must use $${BUDGET_STEP} increments.`)
+  .int('Please choose a whole-number budget.')
+  .min(BUDGET_MIN, `Budget must be at least ${BUDGET_MIN}.`)
+  .max(BUDGET_MAX, `Budget must be ${BUDGET_MAX} or less.`)
+  .refine((value) => value % BUDGET_STEP === 0, `Budget must use ${BUDGET_STEP} increments.`)
+
+const savedBudgetSchema = z.number().int('Please choose a whole-number budget.').positive()
+const currencyCodeSchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(/^[A-Z]{3}$/, 'Use a 3-letter currency code.')
 
 const durationSchema = z
   .number()
@@ -92,7 +104,9 @@ function legacySelectionToArray(value: string | null | undefined): string[] {
 export const preferenceSetInputSchema = z
   .object({
     destination: destinationSchema,
-    budget: budgetSchema,
+    budget: savedBudgetSchema,
+    budgetCurrency: currencyCodeSchema.optional(),
+    budgetBaseUsd: budgetSchema.optional(),
     durationDays: durationSchema,
     groupSize: groupSizeSchema,
     travelStyles: selectionArraySchema.optional(),
@@ -101,6 +115,17 @@ export const preferenceSetInputSchema = z
     transportationPreference: z.string().nullable(),
     foodPreferences: selectionArraySchema,
     activityPreferences: activityPreferencesSchema,
+  })
+  .superRefine((value, ctx) => {
+    const hasCurrency = value.budgetCurrency !== undefined
+    const hasCanonicalBudget = value.budgetBaseUsd !== undefined
+    if (hasCurrency !== hasCanonicalBudget) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: hasCurrency ? ['budgetBaseUsd'] : ['budgetCurrency'],
+        message: 'Budget currency and canonical budget must be saved together.',
+      })
+    }
   })
   .transform(({ travelStyle, travelStyles, ...data }) => ({
     ...data,
@@ -146,10 +171,18 @@ function nullableSelection(value: string): string | null {
   return trimmed.length > 0 ? trimmed : null
 }
 
-export function toPreferenceSetInput(answers: QuestionnaireAnswers): PreferenceSetInput {
+export function toPreferenceSetInput(
+  answers: QuestionnaireAnswers,
+  currencyConfig: SurveyBudgetCurrencyConfig = createSurveyBudgetCurrencyConfig(
+    { currency: 'USD', source: 'APPLICATION_FALLBACK' },
+    1
+  )
+): PreferenceSetInput {
   return {
     destination: destinationSchema.parse(answers.destination),
-    budget: budgetSchema.parse(answers.budget),
+    budget: activeSurveyBudgetAmount(budgetSchema.parse(answers.budget), currencyConfig),
+    budgetCurrency: currencyConfig.currency,
+    budgetBaseUsd: answers.budget,
     durationDays: durationSchema.parse(answers.durationDays),
     groupSize: groupSizeSchema.parse(answers.groupSize),
     travelStyles: answers.travelStyles,
