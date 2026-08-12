@@ -25,6 +25,7 @@
         "destinations:audit": "tsx src/services/destinations/runDestinationAudit.ts",
         "destinations:cleanup": "tsx src/import/runDestinationCleanup.ts",
         "destinations:visuals:curate": "tsx src/services/destinations/visuals/runDestinationVisualCuration.ts",
+        "destinations:kuala-lumpur:visuals:curate": "tsx src/services/destinations/visuals/runKualaLumpurAttractionVisualCuration.ts",
         "destinations:kuala-lumpur:expand": "tsx src/services/destinations/curated/runKualaLumpurExpansionImport.ts",
         "destinations:facts:import": "tsx src/services/destinations/facts/runManualFactImport.ts",
         "enrich:destinations": "tsx src/enrichment/runDestinationEnrichment.ts",

@@ -4,7 +4,6 @@ import {
   AlertTriangle,
   Check,
   History,
-  Image as ImageIcon,
   LoaderCircle,
   RefreshCw,
   Undo2,
@@ -12,6 +11,7 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
+import { AttractionVisualMedia } from '@/components/features/itinerary/AttractionVisualMedia'
 import { EditableDayCard } from '@/components/features/itinerary/EditableDayCard'
 import { ItineraryHeader } from '@/components/features/itinerary/ItineraryHeader'
 import { ItineraryHistoryDialog } from '@/components/features/itinerary/ItineraryHistoryDialog'
@@ -217,24 +217,12 @@ function ReplacementDialog({
         )}
         {options.map((option) => (
           <article key={option.candidateId} className="grid gap-4 p-5 sm:grid-cols-[112px_1fr_auto] sm:items-center">
-            <div
-              className="flex aspect-[4/3] items-center justify-center overflow-hidden rounded-md bg-neutral-100 bg-cover bg-center text-neutral-400"
-              style={option.image ? { backgroundImage: `url(${JSON.stringify(option.image.url)})` } : undefined}
-              role="img"
-              aria-label={option.image?.altText ?? option.name}
-            >
-              {!option.image && <ImageIcon className="h-6 w-6" aria-hidden="true" />}
-            </div>
+            <AttractionVisualMedia attractionName={option.name} image={option.image} className="w-full sm:w-28" />
             <div className="min-w-0">
               <p className="text-xs font-semibold uppercase text-atlas-700">{option.category}</p>
               <h3 className="mt-1 font-semibold text-neutral-900">{option.name}</h3>
               <p className="mt-1 text-sm text-neutral-600">{option.area}</p>
               <p className="mt-2 text-sm leading-6 text-neutral-700">{option.reason}</p>
-              {option.image?.licenseName && (
-                <p className="mt-2 text-xs text-neutral-500">
-                  Image: {option.image.attribution ?? 'source'} / {option.image.licenseName}
-                </p>
-              )}
             </div>
             <Button type="button" size="sm" disabled={disabled} onClick={() => onSelect(option.candidateId)}>
               Select

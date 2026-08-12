@@ -14,6 +14,8 @@ import {
 } from 'lucide-react'
 import { useState } from 'react'
 
+import { AttractionVisualMedia } from './AttractionVisualMedia'
+
 import { Button } from '@/components/ui/Button'
 import type { DayPlan, ItineraryItem, ItineraryPeriod } from '@/types/itinerary'
 import { cn } from '@/utils/cn'
@@ -88,6 +90,7 @@ function EditorItem({
   const id = itemId(item)
   const [notes, setNotes] = useState(item.editorNotes ?? '')
   const [showNotes, setShowNotes] = useState(Boolean(item.editorNotes))
+  const isAttraction = item.sourceEntityType === 'ATTRACTION'
 
   return (
     <li
@@ -113,7 +116,7 @@ function EditorItem({
         selected && 'border-primary-500 ring-2 ring-primary-100'
       )}
     >
-      <div className="flex items-start gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
         <span
           className="mt-0.5 hidden h-8 w-6 cursor-grab items-center justify-center text-neutral-400 active:cursor-grabbing md:flex"
           title="Drag to reorder"
@@ -121,6 +124,13 @@ function EditorItem({
         >
           <GripVertical className="h-4 w-4" />
         </span>
+        {isAttraction && (
+          <AttractionVisualMedia
+            attractionName={item.title}
+            image={item.image}
+            className="w-full shrink-0 sm:w-40"
+          />
+        )}
         <div className="min-w-0 flex-1">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
             <div className="min-w-0">

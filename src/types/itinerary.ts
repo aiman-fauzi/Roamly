@@ -56,12 +56,14 @@ export interface ItineraryItem {
   source?: 'generated' | 'manual' | 'fallback'
   replacedFromCandidateId?: string
   image?: {
+    curationKey?: string
     url: string
     altText?: string
     attribution?: string
     licenseName?: string
     licenseUrl?: string
     sourceUrl?: string
+    pageUrl?: string
   }
   tips: string[]
 }

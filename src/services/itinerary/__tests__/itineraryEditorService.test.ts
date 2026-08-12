@@ -143,7 +143,19 @@ function trip(document = itinerary()) {
   }
 }
 
-function createService(document = itinerary()) {
+function createService(
+  document = itinerary(),
+  candidateImages = new Map<string, {
+    curationKey: string | null
+    url: string
+    altText: string | null
+    attribution: string | null
+    licenseName: string | null
+    licenseUrl: string | null
+    sourceUrl: string | null
+    pageUrl: string | null
+  }>()
+) {
   const loadedTrip = trip(document)
   const persistTrip = vi.fn().mockResolvedValue(true)
   const retrieveCandidates = vi.fn().mockResolvedValue([
@@ -161,17 +173,19 @@ function createService(document = itinerary()) {
       reason: 'Matches the day area and timing.',
     },
   ])
+  const loadCandidateImages = vi.fn().mockResolvedValue(candidateImages)
   return {
     persistTrip,
     retrieveCandidates,
     findActiveCandidateIds,
     generateDayPlan,
+    loadCandidateImages,
     service: new ItineraryEditorService({
       loadTrip: vi.fn().mockResolvedValue(loadedTrip),
       persistTrip,
       retrieveCandidates,
       findActiveCandidateIds,
-      loadCandidateImages: vi.fn().mockResolvedValue(new Map()),
+      loadCandidateImages,
       generateDayPlan,
     }),
   }
@@ -195,6 +209,29 @@ describe('ItineraryEditorService', () => {
       source: 'generated',
       locked: false,
     })
+  })
+
+  it('hydrates itinerary cards only with the exact reviewed attraction image returned for that candidate', async () => {
+    const reviewedImage = {
+      curationKey: 'attraction-visual:kuala-lumpur:saloma-link:saloma-link-bridge-04-jpg',
+      url: 'https://upload.wikimedia.org/wikipedia/commons/4/41/Saloma_Link_Bridge_04.jpg',
+      altText: 'Saloma Link pedestrian bridge in Kuala Lumpur.',
+      attribution: 'Photo by Renek78, CC BY-SA 4.0',
+      licenseName: 'CC BY-SA 4.0',
+      licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
+      sourceUrl: 'https://upload.wikimedia.org/wikipedia/commons/4/41/Saloma_Link_Bridge_04.jpg',
+      pageUrl: 'https://commons.wikimedia.org/wiki/File:Saloma_Link_Bridge_04.jpg',
+    }
+    const { service, loadCandidateImages } = createService(
+      itinerary(),
+      new Map([[A, reviewedImage]])
+    )
+
+    const document = await service.get('trip-1', 'user-1')
+
+    expect(loadCandidateImages).toHaveBeenCalledWith([A, C, B])
+    expect(document.itinerary.days[0].morning[0].image).toEqual(reviewedImage)
+    expect(document.itinerary.days[0].afternoon[0].image).toBeUndefined()
   })
 
   it('moves an item across days to the exact requested period and index', async () => {

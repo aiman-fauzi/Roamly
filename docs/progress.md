@@ -26,6 +26,7 @@
 ### Kuala Lumpur Destination Expansion Pass
 
 - Added a separate, deterministic 32-record Kuala Lumpur curation batch with field-scoped official/operator and coordinate provenance, stable `curated:kuala-lumpur:*` identifiers, and no new image assignments.
+- Added a separate, deterministic reviewed-attraction visual pass for the Kuala Lumpur expansion: 23 exact Wikimedia Commons assets with full attribution and verification metadata, strict attraction-source binding, idempotent curation, optimized 3:2 itinerary-card rendering, and nine explicitly documented fallback gaps rather than misleading substitutes.
 - Added global `Entertainment` support to the activity selector, preference validation/persistence contract, retrieval taxonomy/ranking, and deterministic planning context while maintaining legacy preference compatibility.
 - Added structured corridor tags for KLCC, Bukit Bintang, Chinatown/Merdeka, Kampung Baru, Lake Gardens/Titiwangsa, Sentul, Bangsar/Mid Valley, Mont Kiara/Publika, and clearly labelled Greater KL excursions.
 - Extended feasibility checks so Greater KL excursions are not mixed with a central-KL corridor on the same day and are not used on restricted arrival or departure days.

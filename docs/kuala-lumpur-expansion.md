@@ -30,7 +30,37 @@ The retrieval taxonomy maps entertainment-specific records and related visitor e
 
 Each curated record has two field-scoped provenance references: its official venue, government, museum, or operator source for identity/category/public access, and a coordinate reference to OpenStreetMap. The exact URLs, stable curated identifiers, verification date, and supported fields are stored in [`kualaLumpurExpansionData.ts`](../src/services/destinations/curated/kualaLumpurExpansionData.ts).
 
-This pass intentionally imports no new images. Existing attraction and city imagery therefore remains untouched, while the established visual fallback continues to cover records without a confidently licensed, attraction-specific image.
+The destination expansion itself did not alter existing imagery. The reviewed attraction-visual pass is additive: it maps an exact image to the imported attraction through its immutable `roamly-curated` provenance record, never through a city, district, or nearest-place match. Existing attraction and city imagery remains untouched.
+
+## Reviewed attraction visuals
+
+The fixed visual manifest contains 23 exact, reviewed Commons images for the 32 additions. Every file has a direct image URL without tracking parameters, Commons file page, creator and creator profile where available, licence and attribution, dimensions, meaningful alternative text, a stable curation key, display order, and a 2026-08-12 verification timestamp. The curator allows only CC0, CC BY 4.0, CC BY-SA 3.0, and CC BY-SA 4.0, and requires at least 1600 by 1000 pixels.
+
+Attraction cards only accept a verified `attraction-visual:*` record already linked to that item’s exact attraction ID. A destination visual cannot be rendered as an attraction photo. The card uses `next/image` with a fixed 3:2 container, responsive `sizes`, a non-blocking Commons credit link, and an accessible fallback when the reviewed image is absent or fails to load.
+
+Run the fixed, idempotent curation flow after the Kuala Lumpur expansion import:
+
+```bash
+npm run destinations:kuala-lumpur:visuals:curate -- --dry-run
+npm run destinations:kuala-lumpur:visuals:curate
+npm run destinations:kuala-lumpur:visuals:curate -- --dry-run
+```
+
+The curation workflow resolves the 32 active expansion attractions using their stable curated source IDs. It creates or updates only the 23 named assets and adopts an exact existing attraction/source record if present; repeat runs never add duplicates.
+
+### Image gaps retained on fallback
+
+| Attraction | Reason |
+| --- | --- |
+| Petrosains, The Discovery Centre | Only undersized, text-heavy, or non-compliant Commons candidates were found. |
+| REXKL | No exact, venue-identifying Commons photo meeting the review standard was found. |
+| National Art Gallery Malaysia | The exact Commons exterior found was below the reviewed visual minimum dimensions. |
+| National Science Centre | The exact Commons photo uses a licence outside the established reviewed licence allowlist. |
+| Museum of Illusions Kuala Lumpur | The available exact Commons photo carries a de minimis copyright warning. |
+| The Exchange TRX | Available Commons candidates focus on an individual tenant rather than the attraction itself. |
+| GMBB | Available Commons candidates depict an approach rather than a confidently identifying venue view. |
+| Publika Shopping Gallery | Available exact Commons photos prominently depict identifiable people during a queue. |
+| Titiwangsa Lake Gardens | The suitable exact Commons panorama did not meet the reviewed visual minimum dimensions. |
 
 ## Safe import and verification workflow
 

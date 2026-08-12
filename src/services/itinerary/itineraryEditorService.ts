@@ -51,12 +51,14 @@ interface LoadedEditorTrip {
 }
 
 interface DestinationImageData {
+  curationKey: string | null
   url: string
   altText: string | null
   attribution: string | null
   licenseName: string | null
   licenseUrl: string | null
   sourceUrl: string | null
+  pageUrl: string | null
 }
 
 interface DayCandidatePlanItem {
@@ -397,6 +399,8 @@ async function defaultLoadCandidateImages(candidateIds: string[]) {
   const rows = await prisma.destinationImage.findMany({
     where: {
       deletedAt: null,
+      isVerified: true,
+      curationKey: { startsWith: 'attraction-visual:' },
       OR: where,
     },
     orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }],
@@ -527,13 +531,32 @@ function replacementCandidates(input: {
 function imageData(image: DestinationImageData | undefined): ItineraryItem['image'] | undefined {
   if (!image) return undefined
   return {
+    curationKey: image.curationKey ?? undefined,
     url: image.url,
     altText: image.altText ?? undefined,
     attribution: image.attribution ?? undefined,
     licenseName: image.licenseName ?? undefined,
     licenseUrl: image.licenseUrl ?? undefined,
     sourceUrl: image.sourceUrl ?? undefined,
+    pageUrl: image.pageUrl ?? undefined,
   }
+}
+
+async function hydrateExactAttractionImages(
+  itinerary: Itinerary,
+  loadCandidateImages: (candidateIds: string[]) => Promise<Map<string, DestinationImageData>>
+): Promise<Itinerary> {
+  const exactAttractionCandidateIds = allItems(itinerary)
+    .map(({ item }) => item.candidateId)
+    .filter((candidateId) => candidateParts(candidateId)?.type === 'ATTRACTION')
+  if (exactAttractionCandidateIds.length === 0) return itinerary
+
+  const images = await loadCandidateImages(exactAttractionCandidateIds)
+  for (const { item } of allItems(itinerary)) {
+    if (candidateParts(item.candidateId)?.type !== 'ATTRACTION') continue
+    item.image = imageData(images.get(item.candidateId))
+  }
+  return itinerary
 }
 
 function categoryLabel(candidate: RankedDestinationCandidate): string {
@@ -678,7 +701,11 @@ export class ItineraryEditorService {
 
   async get(tripId: string, userId: string): Promise<ItineraryEditorDocument> {
     const trip = await this.requireTrip(tripId, userId)
-    return editorDocument(trip, parseEditableItinerary(trip.itineraryJson))
+    const itinerary = await hydrateExactAttractionImages(
+      parseEditableItinerary(trip.itineraryJson),
+      this.dependencies.loadCandidateImages
+    )
+    return editorDocument(trip, itinerary)
   }
 
   async reorder(
@@ -1065,7 +1092,11 @@ export class ItineraryEditorService {
         409
       )
     }
-    return editorDocument(trip, itinerary, trip.itineraryEditVersion + 1)
+    const displayItinerary = await hydrateExactAttractionImages(
+      structuredClone(itinerary),
+      this.dependencies.loadCandidateImages
+    )
+    return editorDocument(trip, displayItinerary, trip.itineraryEditVersion + 1)
   }
 
   private async retrieve(trip: LoadedEditorTrip, timing?: RequestTiming) {
