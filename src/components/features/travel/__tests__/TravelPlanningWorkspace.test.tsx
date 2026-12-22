@@ -158,6 +158,17 @@ describe('TravelPlanningWorkspace', () => {
     expect(screen.getByLabelText('Currency')).toHaveValue('THB')
   })
 
+  it('defaults the trip to start 30 days from today', () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json({ state: 'none', version: 0 }))
+    )
+    render(<TravelPlanningWorkspace trip={trip} onComplete={vi.fn()} />)
+
+    const expected = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+    expect(screen.getByLabelText('Trip starts')).toHaveValue(expected)
+  })
+
   it('requires a reviewed server budget and invalidates it when selections change', async () => {
     const { flights, hotels } = await travelFixtures()
     const reviewed = validSelectionResponse(flights, hotels)

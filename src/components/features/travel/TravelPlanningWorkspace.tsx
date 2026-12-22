@@ -62,6 +62,8 @@ interface TravelForm {
   currency: string
 }
 
+const DEFAULT_DEPARTURE_LEAD_DAYS = 30
+
 function addDays(date: string, days: number): string {
   const value = new Date(`${date}T00:00:00.000Z`)
   value.setUTCDate(value.getUTCDate() + days)
@@ -78,7 +80,10 @@ function destinationAirport(destination?: string | null): string {
 function initialForm(
   trip: TripWithPreferences & { travelProfile?: TripTravelProfile | null; resolvedCurrency?: string }
 ): TravelForm {
-  const departureDate = '2026-09-12'
+  const departureDate = addDays(
+    new Date().toISOString().slice(0, 10),
+    DEFAULT_DEPARTURE_LEAD_DAYS
+  )
   const durationDays = Math.max(1, trip.preferenceSet?.durationDays ?? 4)
   return {
     arrivalMode: 'flight',
