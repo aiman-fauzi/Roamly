@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation'
 
 import { HomeView } from '@/components/features/home/HomeView'
 import { ROUTES } from '@/constants/routes'
-import { DestinationVisualService } from '@/services/destinations/destinationVisualService'
+import { getDestinationVisuals } from '@/services/destinations/destinationVisualCache'
 import { HomeService } from '@/services/home/homeService'
 import { getCurrentProfileSummary } from '@/services/profileCompletion'
 
@@ -17,7 +17,7 @@ export default async function DashboardPage() {
   if (!summary.profile.profileComplete) redirect(ROUTES.PROFILE_SETUP)
   const [homeData, destinationVisuals] = await Promise.all([
     new HomeService().getForUser(summary.profile.userId),
-    new DestinationVisualService().getAll(),
+    getDestinationVisuals(),
   ])
 
   return (

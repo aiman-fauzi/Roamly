@@ -120,6 +120,19 @@ reviewed production destinations, a destination-level Leaflet map, synchronized 
 selection, server-validated questionnaire preselection, deterministic active-trip readiness,
 and compact recent-trip resume actions. Unsupported searches do not create trips or invoke AI.
 
+## Caching
+
+| Layer | What it keeps | How long | Dropped by |
+| --- | --- | --- | --- |
+| Router cache (`staleTimes` in `next.config.mjs`) | Pages already visited | 30 seconds | `router.refresh()` |
+| `src/lib/cache/clientCache.ts` | Profile and trip responses, in tab memory | 60s profile, 30s trip | Saving, signing in or signing out |
+| `destinationVisualCache.ts` | Reviewed destination photos and counts, shared by all users | 1 hour | Expiry |
+| Offer cache | Flight and hotel searches, per server instance | 15 minutes | "Refresh sample prices" |
+| `next/image` | Optimised destination photos | 31 days | Expiry |
+
+Never put user data in the shared server cache. After a change that another page displays, call
+`router.refresh()` and invalidate the matching client cache key.
+
 ## Run Locally
 
 ```bash

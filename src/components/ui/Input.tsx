@@ -27,8 +27,8 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
           aria-describedby={error ? `${inputId}-error` : hint ? `${inputId}-hint` : undefined}
           aria-invalid={error ? 'true' : undefined}
           className={cn(
-            'w-full rounded-xl border border-neutral-200/90 bg-white/90 px-4 py-3 text-base text-neutral-900 shadow-[0_1px_0_rgba(255,255,255,0.8)_inset] placeholder:text-neutral-400',
-            'transition-ui focus:border-primary-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-primary-100',
+            'w-full rounded-md border border-neutral-200 bg-white px-4 py-3 text-base text-neutral-900 placeholder:text-neutral-400',
+            'transition-ui focus:border-atlas-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-atlas-100',
             error && 'border-error-500 focus:ring-red-100',
             className
           )}

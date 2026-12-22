@@ -13,6 +13,7 @@ import { DestinationVisualMedia } from '@/components/features/destinations/Desti
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { API } from '@/constants/api'
+import { invalidateClientCache } from '@/lib/cache/clientCache'
 import type { TripBudgetSummary } from '@/services/travel/budget/types'
 import type {
   FlightOffer,
@@ -354,7 +355,12 @@ export function TravelPlanningWorkspace({ trip, onComplete }: TravelPlanningWork
     }
   }
 
+  // Editing the form clears the results, so results on screen mean the user is asking for
+  // newer prices for the same trip. A first search can use the server's 15-minute offer cache.
+  const hasCurrentResults = hotelSearch !== null
+
   async function searchTravel() {
+    const refreshOffers = hasCurrentResults
     setIsSearching(true)
     setError(null)
     setGenerationStatus(null)
@@ -389,6 +395,7 @@ export function TravelPlanningWorkspace({ trip, onComplete }: TravelPlanningWork
         body: JSON.stringify(profileBody),
       })
       const profileData = await readResponseJson(profileResponse)
+      invalidateClientCache(API.trip(trip.id))
       if (!profileResponse.ok) {
         setError(parseError(profileData, 'Unable to update trip travel details.'))
         return
@@ -397,14 +404,14 @@ export function TravelPlanningWorkspace({ trip, onComplete }: TravelPlanningWork
       const hotelPromise = fetch(API.tripHotels(trip.id), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refreshOffers: true }),
+        body: JSON.stringify({ refreshOffers }),
       })
       const flightPromise =
         form.arrivalMode === 'flight'
           ? fetch(API.tripFlights(trip.id), {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ refreshOffers: true }),
+              body: JSON.stringify({ refreshOffers }),
             })
           : Promise.resolve(null)
       const [flightResponse, hotelResponse] = await Promise.all([flightPromise, hotelPromise])
@@ -622,7 +629,7 @@ export function TravelPlanningWorkspace({ trip, onComplete }: TravelPlanningWork
             variant="header"
           />
           <div className="flex min-w-0 flex-col justify-center p-5 sm:p-6">
-            <p className="text-sm font-semibold uppercase text-atlas-700">Planning for</p>
+            <p className="text-sm font-semibold text-atlas-700">Planning for</p>
             <p className="mt-1 text-2xl font-semibold text-neutral-950">
               {trip.preferenceSet?.destination ?? 'Your destination'}
             </p>
@@ -645,19 +652,19 @@ export function TravelPlanningWorkspace({ trip, onComplete }: TravelPlanningWork
       <Card className="space-y-4">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <p className="text-sm font-semibold uppercase text-atlas-700">Sample travel setup</p>
-            <h1 className="mt-1 text-2xl font-semibold text-neutral-900">
-              Choose travel before generating
-            </h1>
+            <h2 className="text-xl font-semibold text-neutral-900">
+              Your travel details
+            </h2>
           </div>
           <p className="max-w-sm text-sm text-neutral-700">
-            {trip.preferenceSet?.destination ?? 'Destination'} - {form.adults} travellers
+            {trip.preferenceSet?.destination ?? 'Destination'}, {form.adults}{' '}
+            {form.adults === 1 ? 'traveller' : 'travellers'}
           </p>
         </div>
         <MockDataNotice />
 
         <div>
-          <span className="text-sm font-medium text-neutral-800">How are you arriving?</span>
+          <span className="block text-sm font-medium text-neutral-800">How are you arriving?</span>
           <div
             className="mt-2 inline-flex w-full rounded-md border border-neutral-200 bg-neutral-50 p-1 sm:w-auto"
             role="group"
@@ -815,7 +822,11 @@ export function TravelPlanningWorkspace({ trip, onComplete }: TravelPlanningWork
 
         <div className="flex flex-col gap-3 sm:flex-row">
           <Button onClick={searchTravel} isLoading={isSearching} loadingLabel="Searching...">
-            {form.arrivalMode === 'self_arrival' ? 'Search sample hotels' : 'Search sample travel'}
+            {hasCurrentResults
+              ? 'Refresh sample prices'
+              : form.arrivalMode === 'self_arrival'
+                ? 'Search sample hotels'
+                : 'Search sample travel'}
           </Button>
           <Button
             variant="outline"

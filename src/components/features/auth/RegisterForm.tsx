@@ -68,7 +68,7 @@ export function RegisterForm() {
         </p>
         <Link
           href={ROUTES.LOGIN}
-          className="mt-6 inline-block text-sm font-medium text-primary-600 hover:underline"
+          className="mt-6 inline-block text-sm font-medium text-atlas-700 hover:underline"
         >
           Back to sign in
         </Link>
@@ -77,16 +77,13 @@ export function RegisterForm() {
   }
 
   return (
-    <div className="surface-panel p-7 sm:p-8">
-      <div className="mb-7 text-center">
-        <p className="text-sm font-semibold uppercase tracking-wide text-atlas-700">
-          Start planning
-        </p>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight text-neutral-900">
+    <div>
+      <div className="mb-8">
+        <h1 className="text-4xl font-extrabold tracking-tight text-neutral-900">
           Create your account
         </h1>
-        <p className="mt-1 text-sm text-neutral-700">
-          Build your profile once, then generate smarter travel plans
+        <p className="mt-2 text-neutral-700">
+          Your trips and preferences are saved to it.
         </p>
       </div>
 
@@ -137,7 +134,7 @@ export function RegisterForm() {
 
       <p className="mt-6 text-center text-sm text-neutral-700">
         Already have an account?{' '}
-        <Link href={ROUTES.LOGIN} className="font-medium text-primary-600 hover:underline">
+        <Link href={ROUTES.LOGIN} className="font-medium text-atlas-700 hover:underline">
           Sign in
         </Link>
       </p>

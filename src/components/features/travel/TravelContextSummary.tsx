@@ -33,7 +33,7 @@ export function TravelContextSummary({
       <Card className="space-y-3">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <p className="text-sm font-semibold uppercase text-atlas-700">Travel and stay</p>
+            <p className="text-sm font-semibold text-atlas-700">Travel and stay</p>
             <h2 className="mt-1 text-xl font-semibold text-neutral-900">
               Selected sample logistics
             </h2>

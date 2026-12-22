@@ -7,7 +7,7 @@ interface MockDataBadgeProps {
 export function MockDataBadge({ label = 'Mock' }: MockDataBadgeProps) {
   return (
     <span
-      className="inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-semibold uppercase tracking-normal text-amber-800"
+      className="inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-semibold tracking-normal text-amber-800"
       title={MOCK_TRAVEL_NOTICE}
     >
       {label}

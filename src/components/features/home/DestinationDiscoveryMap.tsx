@@ -99,7 +99,7 @@ export function DestinationDiscoveryMap({
   }, [ready, reducedMotion, selectedSlug])
 
   return (
-    <div className={`relative min-h-[320px] overflow-hidden bg-sky-50 ${className}`}>
+    <div className={`relative min-h-[320px] overflow-hidden bg-neutral-100 ${className}`}>
       <div
         ref={containerRef}
         className="absolute inset-0"

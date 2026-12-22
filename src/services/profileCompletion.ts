@@ -16,10 +16,16 @@ export async function getCurrentProfileSummary(): Promise<ProfileSummary | null>
   const displayName = metadataString(metadata, 'full_name') ?? metadataString(metadata, 'name')
   const avatarUrl = metadataString(metadata, 'avatar_url') ?? metadataString(metadata, 'picture')
 
-  await ensureUser(user.id, user.email)
   if (!(await getProfile(user.id))) {
+    await ensureUser(user.id, user.email)
     await ensureProfile(user.id, displayName, avatarUrl, user.email)
   }
 
-  return getProfileSummary(user.id)
+  const summary = await getProfileSummary(user.id)
+  // Only write when the sign-in email changed, so ordinary page views stay read-only.
+  if (user.email && user.email !== summary.email) {
+    await ensureUser(user.id, user.email)
+    return { ...summary, email: user.email }
+  }
+  return summary
 }

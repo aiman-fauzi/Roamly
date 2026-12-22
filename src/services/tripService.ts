@@ -2,7 +2,7 @@ import { TripStatus } from '@prisma/client'
 
 import { prisma } from '@/db/client'
 import type { RequestTiming } from '@/lib/observability/requestTiming'
-import { DestinationVisualService } from '@/services/destinations/destinationVisualService'
+import { getDestinationVisual } from '@/services/destinations/destinationVisualCache'
 import { persistGeneratedItinerary } from '@/services/itinerary/itineraryRevisionPersistence'
 import type { Trip, TripWithPreferences, TripWithTravelProfile } from '@/types/trip'
 
@@ -67,9 +67,7 @@ export async function getTripById(
   })
   if (!trip || !options.includeDestinationVisual) return trip
 
-  const destinationVisual = await new DestinationVisualService().getForDestination(
-    trip.preferenceSet?.destination
-  )
+  const destinationVisual = await getDestinationVisual(trip.preferenceSet?.destination)
   return { ...trip, destinationVisual }
 }
 

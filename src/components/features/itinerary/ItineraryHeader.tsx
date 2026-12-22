@@ -34,10 +34,10 @@ export function ItineraryHeader({
         }
       >
         <div>
-          <div className="text-sm font-semibold uppercase tracking-wide text-atlas-700">
+          <div className="text-sm font-semibold text-atlas-700">
             {destination ?? 'Your trip'}
           </div>
-          <h1 className="mt-2 text-3xl font-bold leading-tight text-neutral-900 sm:text-4xl">
+          <h1 className="mt-2 text-4xl font-extrabold leading-tight tracking-tight text-neutral-900 sm:text-5xl">
             {itinerary.title}
           </h1>
           <p className="mt-3 max-w-3xl text-base text-neutral-700 sm:text-lg">

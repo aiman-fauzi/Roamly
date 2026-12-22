@@ -41,6 +41,13 @@ export async function createLeafletDestinationMapAdapter(
     })
   }
 
+  // Leaflet produces NaN coordinates, and throws, when it moves a map that has no size.
+  // The map is hidden on phones until opened; the size observer then positions it.
+  function isHidden(): boolean {
+    const size = map.getSize()
+    return size.x === 0 || size.y === 0
+  }
+
   const adapter: DestinationMapAdapter = {
     render(destinations, selectedSlug, onSelect) {
       for (const marker of markers.values()) marker.removeFrom(map)
@@ -63,7 +70,7 @@ export async function createLeafletDestinationMapAdapter(
     },
     focus(slug, animate) {
       const point = points.get(slug)
-      if (!point) return
+      if (!point || isHidden()) return
       const destination = L.latLng(point.latitude, point.longitude)
       if (animate) map.flyTo(destination, Math.max(map.getZoom(), 8), { duration: 0.65 })
       else map.setView(destination, Math.max(map.getZoom(), 8), { animate: false })
@@ -71,7 +78,7 @@ export async function createLeafletDestinationMapAdapter(
     },
     fitBounds() {
       const values = [...points.values()]
-      if (values.length === 0) return
+      if (values.length === 0 || isHidden()) return
       map.fitBounds(L.latLngBounds(values.map((point) => [point.latitude, point.longitude])), {
         padding: [38, 38],
         maxZoom: 6,

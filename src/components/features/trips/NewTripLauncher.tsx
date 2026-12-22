@@ -45,6 +45,8 @@ export function NewTripLauncher({ destinationSlug }: NewTripLauncherProps) {
           ? `${questionnaireRoute}?destination=${encodeURIComponent(destinationSlug)}`
           : questionnaireRoute
       )
+      // Home lists recent trips, so its cached copy is now out of date.
+      router.refresh()
     } catch {
       setError('Network error. Please try again.')
       toast.error('Unable to create trip.', 'Please check your connection and try again.')

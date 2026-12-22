@@ -203,6 +203,29 @@ describe('TravelPlanningWorkspace', () => {
     )
   })
 
+  it('uses cached offers for a first search and asks for fresh ones when refreshing', async () => {
+    const { flights, hotels } = await travelFixtures()
+    const refreshFlags: boolean[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (url.endsWith('/hotels')) {
+          refreshFlags.push(JSON.parse(String(init?.body)).refreshOffers)
+          return Response.json(hotels)
+        }
+        if (url.endsWith('/flights')) return Response.json(flights)
+        if (url.endsWith('/travel-profile')) return Response.json({})
+        return Response.json({ state: 'none', version: 0 })
+      })
+    )
+    render(<TravelPlanningWorkspace trip={trip} onComplete={vi.fn()} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Search sample travel' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Refresh sample prices' }))
+    await waitFor(() => expect(refreshFlags).toEqual([false, true]))
+  })
+
   it('restores reviewed selections after remount and keeps the budget consistent', async () => {
     const { flights, hotels } = await travelFixtures()
     const restored = validSelectionResponse(flights, hotels, 3)

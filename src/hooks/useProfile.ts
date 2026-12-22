@@ -3,7 +3,26 @@
 import { useCallback, useEffect, useState } from 'react'
 
 import { API } from '@/constants/api'
+import {
+  clearClientCache,
+  loadWithClientCache,
+  readClientCache,
+  writeClientCache,
+} from '@/lib/cache/clientCache'
 import type { Profile, ProfileSummary, ProfileUpdateInput } from '@/types/profile'
+
+const PROFILE_TTL_MS = 60_000
+
+class ProfileRequestError extends Error {}
+
+async function requestProfile(): Promise<ProfileSummary> {
+  const res = await fetch(API.PROFILE)
+  if (!res.ok) {
+    const data = (await res.json()) as { error?: string }
+    throw new ProfileRequestError(data.error ?? 'Failed to load profile')
+  }
+  return (await res.json()) as ProfileSummary
+}
 
 interface UseProfileReturn {
   summary: ProfileSummary | null
@@ -17,31 +36,32 @@ interface UseProfileReturn {
 }
 
 export function useProfile(): UseProfileReturn {
-  const [summary, setSummary] = useState<ProfileSummary | null>(null)
-  const [isLoading, setIsLoading] = useState(true)
+  const [summary, setSummary] = useState<ProfileSummary | null>(() =>
+    readClientCache<ProfileSummary>(API.PROFILE)
+  )
+  const [isLoading, setIsLoading] = useState(summary === null)
   const [error, setError] = useState<string | null>(null)
 
-  const fetchProfile = useCallback(async () => {
-    setIsLoading(true)
+  const fetchProfile = useCallback(async (force: boolean) => {
+    if (force || readClientCache(API.PROFILE) === null) setIsLoading(true)
     setError(null)
     try {
-      const res = await fetch(API.PROFILE)
-      if (!res.ok) {
-        const data = (await res.json()) as { error?: string }
-        setError(data.error ?? 'Failed to load profile')
-        return
-      }
-      const data = (await res.json()) as ProfileSummary
-      setSummary(data)
-    } catch {
-      setError('Failed to load profile. Please try again.')
+      setSummary(
+        await loadWithClientCache(API.PROFILE, requestProfile, { ttlMs: PROFILE_TTL_MS, force })
+      )
+    } catch (loadError) {
+      setError(
+        loadError instanceof ProfileRequestError
+          ? loadError.message
+          : 'Failed to load profile. Please try again.'
+      )
     } finally {
       setIsLoading(false)
     }
   }, [])
 
   useEffect(() => {
-    void fetchProfile()
+    void fetchProfile(false)
   }, [fetchProfile])
 
   const updateProfile = useCallback(async (input: ProfileUpdateInput) => {
@@ -55,6 +75,9 @@ export function useProfile(): UseProfileReturn {
       throw new Error(data.error ?? 'Failed to update profile')
     }
     const updated = (await res.json()) as ProfileSummary
+    // Cached trips carry a currency derived from the profile, so drop everything.
+    clearClientCache()
+    writeClientCache(API.PROFILE, updated, PROFILE_TTL_MS)
     setSummary(updated)
     return updated
   }, [])
@@ -86,7 +109,17 @@ export function useProfile(): UseProfileReturn {
     setSummary((prev) =>
       prev ? { ...prev, profile: { ...prev.profile, avatarUrl: data.avatarUrl } } : prev
     )
+    const cached = readClientCache<ProfileSummary>(API.PROFILE)
+    if (cached) {
+      writeClientCache(
+        API.PROFILE,
+        { ...cached, profile: { ...cached.profile, avatarUrl: data.avatarUrl } },
+        PROFILE_TTL_MS
+      )
+    }
   }, [])
+
+  const refetch = useCallback(() => fetchProfile(true), [fetchProfile])
 
   return {
     summary,
@@ -96,6 +129,6 @@ export function useProfile(): UseProfileReturn {
     updateProfile,
     updateDisplayName,
     updateAvatar,
-    refetch: fetchProfile,
+    refetch,
   }
 }

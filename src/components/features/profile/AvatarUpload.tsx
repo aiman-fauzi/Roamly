@@ -67,7 +67,7 @@ export function AvatarUpload({ avatarUrl, displayName, onUpload }: AvatarUploadP
         disabled={isUploading}
         className={cn(
           'relative h-24 w-24 overflow-hidden rounded-full transition-ui',
-          'ring-2 ring-neutral-200 hover:ring-primary-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2',
+          'ring-2 ring-neutral-200 hover:ring-atlas-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atlas-600 focus-visible:ring-offset-2',
           isUploading && 'opacity-60'
         )}
         aria-label="Change profile picture"

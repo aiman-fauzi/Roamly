@@ -18,7 +18,7 @@ export function DashboardView() {
       <section className="surface-panel overflow-hidden p-6 sm:p-8">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <p className="text-sm font-semibold uppercase tracking-wide text-atlas-700">Travel workspace</p>
+            <p className="text-sm font-semibold text-atlas-700">Travel workspace</p>
             <h1 className="mt-2 text-4xl font-bold tracking-tight text-neutral-900 sm:text-5xl">My Trips</h1>
             <p className="mt-3 max-w-2xl text-base leading-7 text-neutral-700">
               Drafts, generated itineraries, budget context, and trip history stay organized here.
@@ -26,7 +26,7 @@ export function DashboardView() {
           </div>
           <Link
             href={ROUTES.NEW_TRIP}
-            className="inline-flex min-h-12 items-center justify-center rounded-full bg-neutral-900 px-6 py-3 text-base font-semibold text-white shadow-card transition-ui hover:-translate-y-0.5 hover:bg-primary-700 hover:shadow-card-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
+            className="inline-flex min-h-12 items-center justify-center rounded-full bg-neutral-900 px-6 py-3 text-base font-semibold text-white shadow-card transition-ui hover:bg-primary-700 hover:shadow-card-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atlas-600 focus-visible:ring-offset-2"
           >
             New trip
           </Link>

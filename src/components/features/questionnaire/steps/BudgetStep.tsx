@@ -36,7 +36,7 @@ export function BudgetStep({
           per traveller.
         </p>
       </div>
-      <div className="rounded-xl border border-atlas-100 bg-atlas-50/60 p-4">
+      <div className="rounded-md border border-atlas-100 bg-atlas-50/60 p-4">
         <Slider
           label="Total trip budget"
           value={activeBudget}
@@ -55,7 +55,7 @@ export function BudgetStep({
         </p>
       </div>
       {!currencyConfig.conversionAvailable && (
-        <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+        <p role="status" className="rounded-md bg-amber-50 p-3 text-sm text-amber-900">
           A verified conversion is temporarily unavailable, so this budget is shown and will be
           saved in USD.
         </p>

@@ -49,7 +49,7 @@ export function ActivityItem({ activity }: ActivityItemProps) {
   const isAttraction = activity.sourceEntityType === 'ATTRACTION'
 
   return (
-    <li className="rounded-card border border-neutral-200/80 bg-white/90 p-4 shadow-card backdrop-blur">
+    <li className="rounded-card border border-neutral-200 bg-white p-4 shadow-card">
       <div className="flex flex-col gap-4 sm:flex-row">
         {isAttraction && (
           <AttractionVisualMedia

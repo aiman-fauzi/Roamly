@@ -36,7 +36,7 @@ export function Stepper({ label, value, min, max, onChange, className }: Stepper
       <label htmlFor={inputId} className="text-sm font-medium text-neutral-900">
         {label}
       </label>
-      <div className="grid grid-cols-[44px_1fr_44px] items-center overflow-hidden rounded-full border border-neutral-200/90 bg-white/90 shadow-card backdrop-blur">
+      <div className="grid grid-cols-[44px_1fr_44px] items-center overflow-hidden rounded-full border border-neutral-200 bg-white shadow-card">
         <button
           type="button"
           aria-label={`Decrease ${label}`}

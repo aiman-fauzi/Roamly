@@ -48,7 +48,7 @@ export function DestinationVisualMedia({
 
   return (
     <figure
-      className={`relative overflow-hidden bg-sky-100 ${VARIANT_CLASS_NAMES[variant]} ${className}`}
+      className={`relative overflow-hidden bg-atlas-50 ${VARIANT_CLASS_NAMES[variant]} ${className}`}
     >
       {canDisplayImage && image ? (
         <Image
@@ -66,7 +66,7 @@ export function DestinationVisualMedia({
           role="img"
           aria-label={fallbackLabel}
           data-testid="destination-visual-fallback"
-          className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-sky-100 px-4 text-center text-sm font-medium text-sky-900"
+          className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-atlas-50 px-4 text-center text-sm font-medium text-atlas-700"
         >
           {image ? (
             <ImageOff aria-hidden="true" className="h-5 w-5" />

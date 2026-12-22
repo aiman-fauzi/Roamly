@@ -12,8 +12,8 @@
   background: white;
   border: 3px solid var(--marker-color);
   border-radius: 999px 999px 999px 4px;
-  box-shadow: 0 6px 16px rgba(24, 23, 19, 0.22);
-  color: #181713;
+  box-shadow: 0 6px 16px rgba(14, 37, 71, 0.22);
+  color: #0e2547;
   display: grid;
   grid-template-columns: 1fr 1fr;
   height: 38px;
@@ -33,7 +33,7 @@
 }
 
 .roamly-map-marker small {
-  color: #706a5d;
+  color: #5f7181;
   font-size: 8px;
   font-style: normal;
   font-weight: 700;
@@ -45,7 +45,7 @@
 
 .roamly-map-marker i {
   align-items: center;
-  background: #181713;
+  background: #0e2547;
   border: 2px solid white;
   border-radius: 999px;
   color: white;
@@ -65,7 +65,7 @@
   box-shadow:
     0 0 0 5px rgba(255, 255, 255, 0.92),
     0 0 0 8px var(--marker-color),
-    0 8px 20px rgba(24, 23, 19, 0.28);
+    0 8px 20px rgba(14, 37, 71, 0.28);
   transform: rotate(-45deg) scale(1.14);
 }
 
@@ -81,10 +81,10 @@
 .roamly-destination-marker {
   align-items: center;
   background: #ffffff;
-  border: 3px solid #168c7b;
+  border: 3px solid #0b6bb0;
   border-radius: 999px 999px 999px 4px;
   box-shadow: 0 7px 18px rgba(18, 44, 55, 0.24);
-  color: #134e4a;
+  color: #0e2547;
   display: flex;
   height: 42px;
   justify-content: center;
@@ -102,12 +102,12 @@
 }
 
 .roamly-destination-marker-shell.is-selected .roamly-destination-marker {
-  background: #181713;
-  border-color: #ffffff;
+  background: #ffc629;
+  border-color: #0e2547;
   box-shadow:
-    0 0 0 5px #168c7b,
+    0 0 0 4px #ffffff,
     0 9px 22px rgba(18, 44, 55, 0.32);
-  color: #ffffff;
+  color: #0e2547;
   transform: rotate(-45deg) scale(1.12);
 }
 
@@ -123,18 +123,18 @@
 
 @layer base {
   :root {
-    --background: 42 31% 97%;
-    --foreground: 45 12% 8%;
+    --background: 204 26% 96%;
+    --foreground: 216 67% 17%;
     --card: 0 0% 100%;
-    --card-foreground: 45 12% 8%;
-    --primary: 231 68% 62%;
+    --card-foreground: 216 67% 17%;
+    --primary: 216 67% 17%;
     --primary-foreground: 0 0% 100%;
-    --muted: 42 22% 93%;
-    --muted-foreground: 40 8% 35%;
-    --border: 39 18% 86%;
-    --input: 39 18% 86%;
-    --ring: 231 68% 62%;
-    --radius: 1rem;
+    --muted: 207 24% 93%;
+    --muted-foreground: 208 18% 35%;
+    --border: 208 22% 87%;
+    --input: 208 22% 87%;
+    --ring: 204 88% 37%;
+    --radius: 0.75rem;
   }
 
   * {
@@ -154,35 +154,65 @@
   }
 
   body::selection {
-    @apply bg-atlas-100 text-neutral-900;
+    @apply bg-sunrise-400 text-neutral-900;
   }
 
   :focus-visible {
-    @apply outline-none ring-2 ring-primary-500 ring-offset-2 ring-offset-neutral-50;
+    @apply outline-none ring-2 ring-atlas-600 ring-offset-2 ring-offset-neutral-50;
   }
 }
 
 @layer components {
   .surface-panel {
-    @apply rounded-card border border-white/70 bg-white/80 shadow-card backdrop-blur-xl;
+    @apply rounded-card border border-neutral-200 bg-white;
   }
 
   .surface-subtle {
-    @apply rounded-card border border-neutral-200/80 bg-neutral-50/80;
-  }
-
-  .route-line {
-    background-image: radial-gradient(circle, rgba(67, 87, 200, 0.58) 1.4px, transparent 1.6px);
-    background-size: 18px 18px;
+    @apply rounded-card border border-neutral-200 bg-neutral-50;
   }
 }
 
 @layer utilities {
   .transition-ui {
-    @apply transition-all duration-200 ease-out;
+    transition:
+      color 150ms ease-out,
+      background-color 150ms ease-out,
+      border-color 150ms ease-out,
+      box-shadow 150ms ease-out,
+      transform 150ms ease-out,
+      width 250ms ease-out;
   }
 
   .text-balance {
     text-wrap: balance;
+  }
+}
+
+/* Draws the sample route once when the landing page opens. */
+@keyframes route-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.route-draw {
+  animation: route-draw 1100ms cubic-bezier(0.3, 0, 0.2, 1) backwards;
+  stroke-dasharray: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .route-draw {
+    animation: none;
+  }
+
+  .animate-pulse {
+    animation: none;
   }
 }

@@ -219,7 +219,7 @@ function ReplacementDialog({
           <article key={option.candidateId} className="grid gap-4 p-5 sm:grid-cols-[112px_1fr_auto] sm:items-center">
             <AttractionVisualMedia attractionName={option.name} image={option.image} className="w-full sm:w-28" />
             <div className="min-w-0">
-              <p className="text-xs font-semibold uppercase text-atlas-700">{option.category}</p>
+              <p className="text-xs font-semibold text-atlas-700">{option.category}</p>
               <h3 className="mt-1 font-semibold text-neutral-900">{option.name}</h3>
               <p className="mt-1 text-sm text-neutral-600">{option.area}</p>
               <p className="mt-2 text-sm leading-6 text-neutral-700">{option.reason}</p>

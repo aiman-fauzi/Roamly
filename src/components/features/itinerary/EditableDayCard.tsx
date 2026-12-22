@@ -17,6 +17,7 @@ import { useState } from 'react'
 import { AttractionVisualMedia } from './AttractionVisualMedia'
 
 import { Button } from '@/components/ui/Button'
+import { dayColor } from '@/lib/maps/dayColors'
 import type { DayPlan, ItineraryItem, ItineraryPeriod } from '@/types/itinerary'
 import { cn } from '@/utils/cn'
 import { formatCurrency } from '@/utils/formatCurrency'
@@ -92,6 +93,8 @@ function EditorItem({
   const [showNotes, setShowNotes] = useState(Boolean(item.editorNotes))
   const isAttraction = item.sourceEntityType === 'ATTRACTION'
 
+  const lineColor = dayColor(position.dayNumber)
+
   return (
     <li
       id={`itinerary-item-${id}`}
@@ -111,11 +114,19 @@ function EditorItem({
         if (draggedId && draggedId !== id) onDropItem(draggedId, position)
       }}
       className={cn(
-        'group relative border border-neutral-200 bg-white p-4 shadow-sm transition-ui sm:p-5',
+        'group relative ml-8 rounded-card border border-neutral-200 bg-white p-4 transition-ui sm:ml-10 sm:p-5',
         item.locked && 'border-atlas-100 bg-atlas-50/30',
-        selected && 'border-primary-500 ring-2 ring-primary-100'
+        selected && 'border-primary-900 ring-1 ring-primary-900'
       )}
     >
+      <span
+        aria-hidden="true"
+        style={{ borderColor: lineColor }}
+        className={cn(
+          'absolute -left-[33px] top-5 h-5 w-5 rounded-full border-4 sm:-left-[41px]',
+          selected ? 'bg-sunrise-500' : 'bg-white'
+        )}
+      />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
         <span
           className="mt-0.5 hidden h-8 w-6 cursor-grab items-center justify-center text-neutral-400 active:cursor-grabbing md:flex"
@@ -134,7 +145,7 @@ function EditorItem({
         <div className="min-w-0 flex-1">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase text-atlas-700">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-atlas-700">
                 <span>{item.time}</span>
                 <span className="text-neutral-300" aria-hidden="true">/</span>
                 <span>{item.category ?? item.sourceEntityType?.toLowerCase() ?? 'place'}</span>
@@ -278,11 +289,16 @@ export function EditableDayCard({
   const formattedDate = dateLabel(date)
 
   return (
-    <section className="overflow-hidden rounded-lg border border-neutral-200 bg-neutral-50/70">
+    <section className="overflow-hidden rounded-card border border-neutral-200 bg-neutral-50">
       <header className="flex flex-col gap-4 border-b border-neutral-200 bg-white px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
         <div>
           <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-atlas-700">
-            <span>Day {day.dayNumber}</span>
+            <span
+              className="rounded-md px-2 py-1 leading-none text-white"
+              style={{ backgroundColor: dayColor(day.dayNumber) }}
+            >
+              Day {day.dayNumber}
+            </span>
             {formattedDate && <span className="font-medium text-neutral-500">{formattedDate}</span>}
           </div>
           <h2 className="mt-1 text-xl font-semibold text-neutral-900">{day.theme}</h2>
@@ -311,12 +327,17 @@ export function EditableDayCard({
         </div>
       )}
 
-      <div className="space-y-5 p-3 sm:p-4">
+      <div className="relative space-y-5 p-3 sm:p-4">
+        <span
+          aria-hidden="true"
+          style={{ backgroundColor: dayColor(day.dayNumber) }}
+          className="absolute bottom-0 left-[18px] top-0 w-1.5 sm:left-[22px]"
+        />
         {PERIODS.map((period) => {
           if (day[period].length === 0) return null
           return (
             <div key={period}>
-              <h3 className="mb-2 px-1 text-xs font-semibold uppercase text-neutral-500">
+              <h3 className="mb-2 ml-8 text-sm font-semibold capitalize text-neutral-600 sm:ml-10">
                 {period}
               </h3>
               <ul className="space-y-2">
@@ -342,7 +363,7 @@ export function EditableDayCard({
           )
         })}
         {day.notes.length > 0 && (
-          <div className="border-t border-neutral-200 px-1 pt-4 text-sm text-neutral-700">
+          <div className="ml-8 border-t border-neutral-200 pt-4 sm:ml-10 text-sm text-neutral-700">
             {day.notes.map((note) => <p key={note}>{note}</p>)}
           </div>
         )}

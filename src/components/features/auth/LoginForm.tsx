@@ -7,6 +7,7 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { ROUTES } from '@/constants/routes'
+import { clearClientCache } from '@/lib/cache/clientCache'
 import { getAuthCallbackUrl } from '@/lib/siteUrl'
 import { createClient } from '@/lib/supabase/client'
 
@@ -38,6 +39,7 @@ export function LoginForm() {
         return
       }
 
+      clearClientCache()
       router.push(ROUTES.DASHBOARD)
       router.refresh()
     } finally {
@@ -68,12 +70,11 @@ export function LoginForm() {
   }
 
   return (
-    <div className="surface-panel p-7 sm:p-8">
-      <div className="mb-7 text-center">
-        <p className="text-sm font-semibold uppercase tracking-wide text-atlas-700">Welcome back</p>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight text-neutral-900">Welcome back</h1>
-        <p className="mt-1 text-sm text-neutral-700">
-          Continue planning with your saved profile and trips
+    <div>
+      <div className="mb-8">
+        <h1 className="text-4xl font-extrabold tracking-tight text-neutral-900">Welcome back</h1>
+        <p className="mt-2 text-neutral-700">
+          Sign in to open your saved trips.
         </p>
       </div>
 
@@ -156,7 +157,7 @@ export function LoginForm() {
 
       <p className="mt-6 text-center text-sm text-neutral-700">
         Don&apos;t have an account?{' '}
-        <Link href={ROUTES.REGISTER} className="font-medium text-primary-600 hover:underline">
+        <Link href={ROUTES.REGISTER} className="font-medium text-atlas-700 hover:underline">
           Create one free
         </Link>
       </p>

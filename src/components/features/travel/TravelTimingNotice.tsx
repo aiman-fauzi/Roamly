@@ -31,16 +31,16 @@ export function ArrivalDayNotice({ timing, arrivalMode }: TravelTimingNoticeProp
 
 export function DepartureDayNotice({ timing, arrivalMode }: TravelTimingNoticeProps) {
   return (
-    <section className="rounded-card border border-teal-100 bg-teal-50 p-4">
-      <h3 className="text-sm font-semibold text-teal-900">Departure day planning</h3>
-      <p className="mt-1 text-sm text-teal-800">
+    <section className="rounded-card border border-atlas-100 bg-atlas-50 p-4">
+      <h3 className="text-sm font-semibold text-atlas-900">Departure day planning</h3>
+      <p className="mt-1 text-sm text-atlas-800">
         {arrivalMode === 'self_arrival' ? 'Plan to leave by' : 'Leave the hotel by'}{' '}
         {timing.finalDay.latestHotelDepartureTime ?? 'unavailable'}{' '}
         {arrivalMode === 'self_arrival'
           ? 'using your expected departure time and departure buffer.'
           : 'using sample airport-transfer and check-in buffers.'}
       </p>
-      <p className="mt-2 text-sm font-medium text-teal-900">
+      <p className="mt-2 text-sm font-medium text-atlas-900">
         {recommendationLabel(timing.finalDay.recommendation)}
       </p>
     </section>

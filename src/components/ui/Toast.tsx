@@ -96,7 +96,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
           >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-xs font-semibold uppercase text-neutral-700">
+                <p className="text-xs font-semibold text-neutral-700">
                   {variantLabels[toast.variant]}
                 </p>
                 <p className="mt-1 font-semibold text-neutral-900">{toast.title}</p>
@@ -108,7 +108,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                 type="button"
                 onClick={() => dismiss(toast.id)}
                 aria-label="Dismiss notification"
-                className="rounded-md px-2 py-1 text-sm font-semibold text-neutral-700 transition-ui hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+                className="rounded-md px-2 py-1 text-sm font-semibold text-neutral-700 transition-ui hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atlas-600"
               >
                 Close
               </button>

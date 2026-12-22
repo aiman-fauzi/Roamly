@@ -20,7 +20,7 @@ export function HotelOptionCard({ option, selected = false }: HotelOptionCardPro
   return (
     <Card
       className={
-        selected ? 'space-y-4 border-2 border-teal-500' : 'space-y-4 border-l-4 border-l-teal-500'
+        selected ? 'space-y-4 border-2 border-atlas-600' : 'space-y-4 '
       }
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">

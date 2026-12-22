@@ -61,14 +61,14 @@ export function TripCard({ trip, onDelete }: TripCardProps) {
   }
 
   return (
-    <article className="surface-panel transition-ui overflow-hidden focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2 hover:-translate-y-0.5 hover:shadow-card-hover">
+    <article className="surface-panel transition-ui overflow-hidden focus-within:ring-2 focus-within:ring-atlas-600 focus-within:ring-offset-2 hover:shadow-card-hover">
       <div className="flex flex-col gap-4 p-card-pad sm:flex-row sm:items-start sm:justify-between">
         <Link href={href} className="min-w-0 flex-1 rounded-md focus-visible:outline-none">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="min-w-0 truncate text-xl font-semibold text-neutral-900">
               {destination}
             </h2>
-            <span className="rounded-full bg-atlas-50 px-2.5 py-1 text-xs font-semibold uppercase text-atlas-700">
+            <span className="rounded-full bg-atlas-50 px-2.5 py-1 text-xs font-semibold text-atlas-700">
               {trip.status === 'COMPLETE' ? 'Complete' : 'Draft'}
             </span>
           </div>

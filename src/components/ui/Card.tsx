@@ -11,7 +11,7 @@ export function Card({ hoverable = false, className, children, ...props }: CardP
     <div
       className={cn(
         'surface-panel p-card-pad',
-        hoverable && 'cursor-pointer transition-ui hover:-translate-y-0.5 hover:shadow-card-hover',
+        hoverable && 'cursor-pointer transition-ui hover:shadow-card-hover',
         className
       )}
       {...props}

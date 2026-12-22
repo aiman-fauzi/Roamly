@@ -19,6 +19,7 @@ import { API } from '@/constants/api'
 import { TOTAL_STEPS } from '@/constants/questionnaire'
 import { ROUTES } from '@/constants/routes'
 import { useQuestionnaire } from '@/hooks/useQuestionnaire'
+import { invalidateClientCache } from '@/lib/cache/clientCache'
 import type { SurveyBudgetCurrencyConfig } from '@/services/travel/surveyBudget'
 import type { ApiErrorResponse } from '@/types/api'
 
@@ -91,6 +92,7 @@ export function QuestionnaireShell({
       }
 
       toast.success('Preferences saved.', 'Choose sample flights and a hotel next.')
+      invalidateClientCache(API.trip(tripId))
       router.push(ROUTES.tripItinerary(tripId))
       router.refresh()
     } catch {
@@ -118,25 +120,22 @@ export function QuestionnaireShell({
   }
 
   return (
-    <div className="mx-auto max-w-4xl">
+    <div className="mx-auto max-w-3xl">
       <div className="surface-panel overflow-hidden p-5 sm:p-8">
         <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="text-sm font-semibold uppercase tracking-wide text-atlas-700">
-              Trip questionnaire
-            </p>
-            <h1 className="mt-1 text-3xl font-bold tracking-tight text-neutral-900">
-              Shape your itinerary
+            <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl text-neutral-900">
+              Plan your trip
             </h1>
           </div>
           <p className="text-sm font-medium text-neutral-700" aria-live="polite">
-            Saved locally
+            Saved on this device
           </p>
         </div>
 
         <ProgressBar currentStep={currentStep} />
 
-        <div className="mt-8 min-h-[360px] rounded-[1.25rem] border border-neutral-200/70 bg-white/60 p-4 sm:p-6">
+        <div className="mt-8 min-h-[320px] border-t border-neutral-200 pt-8">
           {currentStep === 1 && <DestinationStep {...stepProps} />}
           {currentStep === 2 && <BudgetStep {...stepProps} />}
           {currentStep === 3 && <DurationStep {...stepProps} />}
@@ -149,7 +148,7 @@ export function QuestionnaireShell({
         </div>
 
         {submitError && (
-          <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-error-500">
+          <p role="alert" className="mt-4 rounded-md bg-red-50 p-3 text-sm text-error-500">
             {submitError}
           </p>
         )}
@@ -167,7 +166,7 @@ export function QuestionnaireShell({
               {generationSteps.map((step) => (
                 <li
                   key={step}
-                  className="flex items-center gap-2 rounded-full bg-white/75 px-3 py-2"
+                  className="flex items-center gap-2 rounded-full bg-white px-3 py-2"
                 >
                   <span aria-hidden="true" className="h-2 w-2 rounded-full bg-atlas-500" />
                   {step}

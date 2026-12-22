@@ -59,7 +59,7 @@ export function Slider({
         value={displayValue}
         aria-valuetext={ariaValueText ?? formatValue(displayValue)}
         onChange={handleChange}
-        className="h-2 w-full cursor-pointer appearance-none rounded-full bg-neutral-200 accent-atlas-500 transition-ui focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
+        className="h-2 w-full cursor-pointer appearance-none rounded-full bg-neutral-200 accent-atlas-500 transition-ui focus:outline-none focus-visible:ring-2 focus-visible:ring-atlas-600 focus-visible:ring-offset-2"
       />
     </div>
   )

@@ -22,15 +22,15 @@ export function Button({
   ...props
 }: ButtonProps) {
   const base =
-    'inline-flex items-center justify-center gap-2 rounded-full font-semibold transition-ui focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 active:scale-[0.98]'
+    'inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition-ui focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atlas-600 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 active:scale-[0.98]'
 
   const variants = {
     default:
-      'bg-neutral-900 text-white shadow-card hover:-translate-y-0.5 hover:bg-primary-700 hover:shadow-card-hover',
+      'bg-primary-900 text-white hover:bg-primary-700',
     outline:
-      'border border-neutral-200/90 bg-white/90 text-neutral-900 shadow-card backdrop-blur hover:-translate-y-0.5 hover:border-primary-100 hover:bg-white hover:shadow-card-hover',
+      'border border-neutral-200 bg-white text-neutral-900 shadow-card hover:border-neutral-400 hover:bg-neutral-50',
     ghost: 'text-neutral-700 hover:bg-neutral-100/80 hover:text-neutral-900',
-    destructive: 'bg-error-500 text-white shadow-card hover:-translate-y-0.5 hover:opacity-90',
+    destructive: 'bg-error-500 text-white shadow-card hover:opacity-90',
   }
 
   const sizes = {

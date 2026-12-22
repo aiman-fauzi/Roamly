@@ -112,10 +112,8 @@ export function ProfileForm({ mode }: ProfileFormProps) {
         'Profile updated.',
         mode === 'setup' ? 'You can start planning now.' : 'Your travel preferences were saved.'
       )
-      if (mode === 'setup') {
-        router.replace(ROUTES.DASHBOARD)
-        router.refresh()
-      }
+      if (mode === 'setup') router.replace(ROUTES.DASHBOARD)
+      router.refresh()
     } catch (saveError) {
       const message = saveError instanceof Error ? saveError.message : 'Unable to save changes.'
       setFormError(message)
@@ -170,7 +168,7 @@ export function ProfileForm({ mode }: ProfileFormProps) {
             <select
               value={form.country}
               onChange={(event) => handleCountryChange(event.target.value)}
-              className="transition-ui w-full rounded-xl border border-neutral-200/90 bg-white/90 px-4 py-3 text-base text-neutral-900 focus:border-primary-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-primary-100"
+              className="transition-ui w-full rounded-md border border-neutral-200 bg-white px-4 py-3 text-base text-neutral-900 focus:border-atlas-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-atlas-100"
               required
             >
               <option value="">Select country</option>
@@ -205,7 +203,7 @@ export function ProfileForm({ mode }: ProfileFormProps) {
             <select
               value={form.preferredLanguage ?? ''}
               onChange={(event) => updateField('preferredLanguage', event.target.value || null)}
-              className="transition-ui w-full rounded-xl border border-neutral-200/90 bg-white/90 px-4 py-3 text-base text-neutral-900 focus:border-primary-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-primary-100"
+              className="transition-ui w-full rounded-md border border-neutral-200 bg-white px-4 py-3 text-base text-neutral-900 focus:border-atlas-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-atlas-100"
             >
               <option value="">No preference</option>
               {LANGUAGE_OPTIONS.map((language) => (
@@ -233,12 +231,12 @@ export function ProfileForm({ mode }: ProfileFormProps) {
       </div>
 
       {formError && (
-        <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-error-500">
+        <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-error-500">
           {formError}
         </p>
       )}
       {success && mode === 'edit' && (
-        <p role="status" className="rounded-xl bg-green-50 p-3 text-sm text-success-500">
+        <p role="status" className="rounded-md bg-green-50 p-3 text-sm text-success-500">
           Profile updated successfully.
         </p>
       )}

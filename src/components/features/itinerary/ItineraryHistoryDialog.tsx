@@ -186,7 +186,7 @@ export function ItineraryHistoryDialog({
               <div>
                 <div className="flex flex-col gap-4 border-b border-neutral-200 pb-5 sm:flex-row sm:items-start sm:justify-between">
                   <div>
-                    <p className="text-xs font-semibold uppercase text-primary-700">Revision {preview.revisionNumber}</p>
+                    <p className="text-xs font-semibold text-primary-700">Revision {preview.revisionNumber}</p>
                     <h3 className="mt-1 text-lg font-semibold text-neutral-900">{preview.actionSummary}</h3>
                     <p className="mt-1 text-sm text-neutral-500">{formatTimestamp(preview.createdAt)}</p>
                   </div>
@@ -219,7 +219,7 @@ export function ItineraryHistoryDialog({
                 <div className="mt-5 space-y-4">
                   {preview.days.map((day) => (
                     <section key={day.dayNumber} className="border-l-2 border-primary-100 pl-4">
-                      <p className="text-xs font-semibold uppercase text-primary-700">Day {day.dayNumber}</p>
+                      <p className="text-xs font-semibold text-primary-700">Day {day.dayNumber}</p>
                       <h4 className="mt-0.5 text-sm font-semibold text-neutral-900">{day.theme}</h4>
                       <ol className="mt-2 space-y-2">
                         {day.items.map((item, index) => (

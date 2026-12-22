@@ -21,7 +21,7 @@ export function Sidebar({ className }: SidebarProps) {
           <Link
             key={link.href}
             href={link.href}
-            className="rounded-md px-3 py-2 text-sm font-semibold text-neutral-700 transition-ui hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
+            className="rounded-md px-3 py-2 text-sm font-semibold text-neutral-700 transition-ui hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atlas-600 focus-visible:ring-offset-2"
           >
             {link.label}
           </Link>

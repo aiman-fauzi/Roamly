@@ -5,14 +5,9 @@ import type {
   ItineraryMapRenderState,
 } from './ItineraryMapAdapter'
 
+import { dayColor } from '@/lib/maps/dayColors'
 import { groupItineraryMapPointsByDay } from '@/lib/maps/itineraryMapPoints'
 import type { ItineraryMapPoint } from '@/types/itinerary'
-
-const DAY_COLORS = ['#4357c8', '#168c7b', '#c77d18', '#8b5a9f', '#b64c52', '#27748a']
-
-function dayColor(dayNumber: number): string {
-  return DAY_COLORS[(dayNumber - 1) % DAY_COLORS.length]
-}
 
 export async function createLeafletItineraryMapAdapter(
   container: HTMLElement,

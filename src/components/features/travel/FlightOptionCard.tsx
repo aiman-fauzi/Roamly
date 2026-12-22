@@ -29,7 +29,7 @@ export function FlightOptionCard({ option, title, selected = false }: FlightOpti
   return (
     <Card
       className={
-        selected ? 'space-y-4 border-2 border-atlas-500' : 'space-y-4 border-l-4 border-l-atlas-500'
+        selected ? 'space-y-4 border-2 border-atlas-500' : 'space-y-4 '
       }
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
